@@ -590,3 +590,11 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit R and Unit 0a.
 
 ---
+
+## Add Setup Guide to Branch
+**Timestamp**: 2026-12-31T08:47:15Z
+**User Input**: "Add the guide"
+**AI Response**: Committed `supabase/SETUP.md` to `readiness-and-supabase-framework`, overriding the `*.md` ignore rule for this file only. Not pushed.
+**Context**: CONSTRUCTION - Unit 0a.
+
+---
