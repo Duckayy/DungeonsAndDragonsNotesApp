@@ -543,3 +543,50 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit 0a, Code Generation, Part 1 -> Part 2 transition.
 
 ---
+
+## Full App Feature Plan — Request and Plan Presented
+**Timestamp**: 2026-12-31T05:13:20Z
+**User Input**: "Create a full plan for what the are features to make this a full complete app"
+**AI Response**: Resumed from existing state. Compared the approved roadmap, Unit 0a design and original roadmap PDF with the current source. Created `aidlc-docs/inception/plans/full-app-feature-plan.md`: 13 sequenced units (approved order kept; Units R, 6 and 7 proposed, Units 4 and 5 split), 8 corrections to the Unit 0a plan, 5 open decisions. No application code changed. Unit 0a Code Generation Part 2 has no generated code in the workspace and is on hold until this plan is reviewed. Approval prompt presented.
+**Context**: INCEPTION - Workflow Planning (roadmap extension) — gate awaiting approval.
+
+---
+
+## Workflow Question
+**Timestamp**: 2026-12-31T05:16:10Z
+**User Input**: "what aidlc version are you using"
+**AI Response**: 1.0.1, read from `aidlc-rules/VERSION`.
+**Context**: Informational.
+
+---
+
+## Full App Feature Plan — Approved, Autonomous Run Started
+**Timestamp**: 2026-12-31T05:16:10Z
+**User Input**: "start autonomously and stop after 60% token usage"
+**AI Response**: Treated as approval of the feature plan and of proceeding without per-stage approval gates. Stopping at 60% of the 5-hour limit, weekly limit, or session context, whichever comes first (at start: 6%, 6%, 41%). Created `aidlc-docs/construction/plans/r-readiness-code-generation-plan.md` and began Unit R.
+**Context**: CONSTRUCTION - Unit R, Code Generation Part 1 to Part 2.
+
+---
+
+## Unit R Complete, Unit 0a Partly Started — Run Stopped
+**Timestamp**: 2026-12-31T05:18:38Z
+**AI Response**: Built and tested Unit R. Also completed Unit 0a corrections C1 (async storage callers) and C2 (list loading), and recorded C3 to C8 in the 0a plan. Stopped before the 60% limit (context about 50%, plan limits 7% and 6%) because the rest of 0a needs a Supabase project that Ashton must create, plus Decision 1. Nothing committed.
+**Context**: CONSTRUCTION - Unit R review pending; Unit 0a blocked.
+
+---
+
+## Unit 0a — Framework Built Without a Live Project
+**Timestamp**: 2026-12-31T05:24:24Z
+**User Input**: "skip the supabase for now but create the framework for it"
+**AI Response**: Built the Supabase schema, client, auth, cloud storage, login pages and headers, switched off by blank `js/config.js`. Tested against a temporary local Postgres and stand-in server: 27 access checks and a full browser run passed. Not tested on a real Supabase project. Error tracker and MFA not built.
+**Context**: CONSTRUCTION - Unit 0a, Code Generation.
+
+---
+
+## Commit to New Branch
+**Timestamp**: 2026-12-31T07:23:21Z
+**User Input**: "Commit to new branch"
+**AI Response**: Committed Unit R and the Unit 0a framework to branch `readiness-and-supabase-framework`. Not pushed. New `.md` files stay out because `.gitignore` excludes them.
+**Context**: CONSTRUCTION - Unit R and Unit 0a.
+
+---

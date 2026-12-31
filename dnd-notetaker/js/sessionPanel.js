@@ -13,6 +13,8 @@ const SessionPanel = {
     MAX_PANES: 3,
     SAVE_DEBOUNCE_MS: 1500,
 
+    _sessions: {},     // sessionId -> last loaded/saved copy. render() can't wait
+                       // for storage, so open sessions are loaded into here first
     _drafts: {},       // sessionId -> in-progress edited session object
     _saveTimers: {},   // sessionId -> setTimeout id
     _paneCounter: 0,
@@ -20,10 +22,15 @@ const SessionPanel = {
 
     // ---- URL state (BR19, BR20) ----
 
-    initFromURL(){
+    async initFromURL(){
         const params = new URLSearchParams(window.location.search);
-        const openIds = (params.get("open") || "").split(",").filter(Boolean)
-            .filter(id => loadItem(id));
+        const requestedIds = (params.get("open") || "").split(",").filter(Boolean);
+        const loaded = await Promise.all(requestedIds.map(id => loadItem(id)));
+        requestedIds.forEach((id, index) => {
+            if (loaded[index]) this._sessions[id] = loaded[index];
+        });
+
+        const openIds = requestedIds.filter(id => this._sessions[id]); // skips deleted sessions
         const splitIds = (params.get("split") || "").split(",").filter(Boolean)
             .filter(id => openIds.includes(id));
 
@@ -69,7 +76,13 @@ const SessionPanel = {
 
     // ---- Opening / switching / closing tabs (BR1-BR4) ----
 
-    open(sessionId){
+    async open(sessionId){
+        // Load first, then change the panes in one go. Checking for an existing
+        // tab before this wait could let a fast double open add the tab twice.
+        const session = await loadItem(sessionId);
+        if (!session) return;
+        this._sessions[sessionId] = session;
+
         const existingPane = this.panes.find(pane => pane.tabs.includes(sessionId));
         if (existingPane){
             existingPane.activeTabSessionId = sessionId;
@@ -98,12 +111,18 @@ const SessionPanel = {
         this.render();
     },
 
-    closeTab(sessionId){
-        const paneIndex = this.panes.findIndex(pane => pane.tabs.includes(sessionId));
-        if (paneIndex === -1) return; // not open - nothing to do (safe to call unconditionally)
+    async closeTab(sessionId){
+        const findPaneIndex = () => this.panes.findIndex(pane => pane.tabs.includes(sessionId));
+        if (findPaneIndex() === -1) return; // not open - nothing to do (safe to call unconditionally)
 
-        this._flushSave(sessionId);
+        // Wait for the save. If it fails, we stop here and the tab stays open
+        // with the user's text still in it.
+        await this._flushSave(sessionId);
+
+        const paneIndex = findPaneIndex(); // look again: panes may have changed while saving
+        if (paneIndex === -1) return;
         this._clearDraft(sessionId);
+        delete this._sessions[sessionId];
 
         const pane = this.panes[paneIndex];
         const tabIndex = pane.tabs.indexOf(sessionId);
@@ -182,7 +201,7 @@ const SessionPanel = {
     // away their cursor position mid-keystroke.
 
     handleFieldChange(sessionId, field, value){
-        const current = this._drafts[sessionId] || loadItem(sessionId) || { id: sessionId };
+        const current = this._getSessionData(sessionId) || { id: sessionId };
         this._drafts[sessionId] = { ...current, [field]: value };
 
         if (this._saveTimers[sessionId]) clearTimeout(this._saveTimers[sessionId]);
@@ -191,7 +210,7 @@ const SessionPanel = {
         }, this.SAVE_DEBOUNCE_MS);
     },
 
-    _flushSave(sessionId){
+    async _flushSave(sessionId){
         if (this._saveTimers[sessionId]){
             clearTimeout(this._saveTimers[sessionId]);
             delete this._saveTimers[sessionId];
@@ -199,7 +218,7 @@ const SessionPanel = {
 
         const draft = this._drafts[sessionId];
         if (!draft) return;
-        if (!loadItem(sessionId)) return; // BR14: session was deleted, don't recreate it
+        if (!(await loadItem(sessionId))) return; // BR14: session was deleted, don't recreate it
 
         const toSave = { ...draft };
         toSave.title = (toSave.title || "").trim() || "Untitled Session"; // BR12
@@ -207,8 +226,9 @@ const SessionPanel = {
             toSave.tags = toSave.tags.split(",").map(s => s.trim()).filter(Boolean); // BR13
         }
 
-        saveItem(sessionId, toSave);
-        renderSessions(); // list card reflects the edit; panel DOM is untouched
+        await saveItem(sessionId, toSave);
+        this._sessions[sessionId] = toSave;
+        await renderSessions(); // list card reflects the edit; panel DOM is untouched
         this._updateTabLabel(sessionId, toSave.title); // keep the tab bar's title in sync without a full render()
     },
 
@@ -225,8 +245,9 @@ const SessionPanel = {
         }
     },
 
+    // Returns a promise that finishes once every pending edit is saved.
     _flushAll(){
-        Object.keys(this._saveTimers).forEach(sessionId => this._flushSave(sessionId));
+        return Promise.all(Object.keys(this._saveTimers).map(sessionId => this._flushSave(sessionId)));
     },
 
     // ---- Rendering ----
@@ -301,7 +322,7 @@ const SessionPanel = {
 
     _getSessionData(sessionId){
         if (!sessionId) return null;
-        return this._drafts[sessionId] || loadItem(sessionId);
+        return this._drafts[sessionId] || this._sessions[sessionId];
     },
 
     // ---- Event wiring ----

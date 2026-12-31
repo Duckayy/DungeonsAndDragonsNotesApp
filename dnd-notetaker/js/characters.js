@@ -1,4 +1,6 @@
-function renderCharacters(){
+let latestCharacterRender = 0;
+
+async function renderCharacters(){
     const container = document.getElementById("character-list");
     const campaignId = getCampaignIdFromUrl();
 
@@ -10,17 +12,20 @@ function renderCharacters(){
 
     setNewCharacterControlsEnabled(true);
 
-    const characterKeys = listItems("char_")
-        .filter(key => loadItem(key).campaignId === campaignId);
+    // Loading takes time, so two redraws can overlap. Only the newest one is
+    // allowed to touch the page, otherwise old data could overwrite new.
+    const renderId = ++latestCharacterRender;
+    const characters = (await loadItems("char_"))
+        .filter(character => character.campaignId === campaignId);
+    if (renderId !== latestCharacterRender) return;
 
-    if (!characterKeys || characterKeys.length === 0){
+    if (characters.length === 0){
         container.innerHTML = "<p>No characters yet for this campaign - create one!</p>";
         return;
     }
 
     container.innerHTML = "";
-    characterKeys.forEach(key => {
-        const character = loadItem(key);
+    characters.forEach(character => {
         container.insertAdjacentHTML("beforeend", buildCharacterCardHTML(character, false));
     });
 
@@ -86,30 +91,26 @@ function attachCharacterCardListeners(container){
     });
 }
 
-function parseTags(str){
-    return str.split(",").map(s => s.trim()).filter(Boolean);
-}
-
-function saveEditedCharacter(card){
+async function saveEditedCharacter(card){
     const characterId = card.dataset.id;
-    const character = loadItem(characterId);
+    const character = await loadItem(characterId);
 
     character.name = card.querySelector(".edit-name").value.trim() || "Unnamed Character";
     character.description = card.querySelector(".edit-description").value.trim();
     character.tags = parseTags(card.querySelector(".edit-tags").value);
 
-    saveItem(characterId, character);
-    renderCharacters();
+    await saveItem(characterId, character);
+    await renderCharacters();
 }
 
-function deleteCharacter(card){
+async function deleteCharacter(card){
     const characterId = card.dataset.id;
-    const character = loadItem(characterId);
+    const character = await loadItem(characterId);
 
     if (!window.confirm(`Delete "${character.name}"? This can't be undone.`)) return;
 
-    deleteItem(characterId);
-    renderCharacters();
+    await deleteItem(characterId);
+    await renderCharacters();
 }
 
 // Disables character creation when no campaign is selected (nothing to attach the character to).
@@ -136,9 +137,11 @@ function addNewCharacterCard(){
 }
 
 function attachDraftCharacterCardListeners(card){
-    card.querySelector(".save-btn").addEventListener("click", () => {
+    const saveBtn = card.querySelector(".save-btn");
+    saveBtn.addEventListener("click", async () => {
         const campaignId = getCampaignIdFromUrl();
         if (!campaignId) return; // button is hidden without a campaign, but guard anyway
+        saveBtn.disabled = true; // a second click while saving would create a duplicate
 
         const character = {
             id: "char_" + Date.now(),
@@ -149,8 +152,8 @@ function attachDraftCharacterCardListeners(card){
             createdAt: Date.now()
         };
 
-        saveItem(character.id, character);
-        renderCharacters();
+        await saveItem(character.id, character);
+        await renderCharacters();
     });
 
     card.querySelector(".cancel-btn").addEventListener("click", () => {

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title> Campaigns</title>
     <link rel="stylesheet" href="../css/style.css">
 </head>
@@ -16,10 +17,36 @@
         <h1>Campaigns</h1>
         <div id="campaign-list"></div>
         <button id="new-campaign-btn">+ Create New Campaign</button>
+
+        <!-- Backup: download all notes, or load them back in (js/backup.js) -->
+        <section class="backup-section">
+            <h2>Backup</h2>
+            <p>Export a copy of your notes to keep them safe.</p>
+            <button type="button" id="export-btn" data-testid="backup-export-button">Export all notes</button>
+            <button type="button" id="import-btn" data-testid="backup-import-button">Import a backup</button>
+            <input type="file" id="import-file" accept=".json,application/json" aria-label="Backup file" hidden>
+
+            <!-- Shown only when the backup disagrees with a saved note -->
+            <div id="backup-conflict" data-testid="backup-conflict" hidden>
+                <p id="backup-conflict-text"></p>
+                <button type="button" id="backup-keep-btn" data-testid="backup-keep-button">Keep current</button>
+                <button type="button" id="backup-replace-btn" data-testid="backup-replace-button">Use backup</button>
+                <button type="button" id="backup-cancel-btn" data-testid="backup-cancel-button">Cancel</button>
+            </div>
+
+            <!-- role="status" makes screen readers announce changes -->
+            <p id="backup-status" role="status" data-testid="backup-status"></p>
+        </section>
     </main>
 
     <!-- script tags here -->
+    <script src="../js/config.js"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/cloudStorage.js"></script>
     <script src="../js/storage.js"></script>
     <script src="../js/campaigns.js"></script>
+    <script src="../js/backup.js"></script>
+    <script src="../js/nav.js"></script>
 </body>
 </html>

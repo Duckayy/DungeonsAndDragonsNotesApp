@@ -5,9 +5,10 @@ A personal campaign note-taking web app for Dungeons & Dragons players — built
 ## Features
 
 - **Campaigns** — create and manage multiple campaigns; everything else (sessions, world, characters) is scoped to whichever campaign you're currently viewing
-- **Sessions** — log what happened in each session (title, date, summary), with inline create/edit/delete on card-style entries
+- **Sessions** — log what happened in each session (title, date, in-game date, summary, tags), sorted newest first, and edit in a side panel with tabs, split view, and autosave
 - **Characters** — track PCs and NPCs as card-style entries within a campaign
 - **World** — placeholder page for future location/world-building notes
+- **Backup** — export every note to a JSON file and import it back, with a prompt if a note has changed since
 - **Persistent storage** — everything is saved to the browser's `localStorage`, so your notes are there when you come back
 
 ## Tech Stack
@@ -34,7 +35,9 @@ dnd-notetaker/
   js/
     storage.js          localStorage abstraction (save/load/delete/list)
     campaigns.js         Campaign list logic
-    sessions.js          Session notes logic (list, create, edit, delete)
+    sessions.js          Session notes logic (list, create, delete)
+    sessionPanel.js       Session side panel (tabs, split view, autosave)
+    backup.js             Export and import all notes
     characters.js         Character tracker logic
     nav.js                Shared nav bar / campaign-scoped breadcrumb
   pages/
@@ -42,7 +45,21 @@ dnd-notetaker/
     sessions.html
     characters.html
     world.html
+  tests/                Automated tests
   assets/icons/
+```
+
+## Online accounts (optional, in progress)
+
+The Supabase backend is built but switched off by default. See `dnd-notetaker/supabase/SETUP.md`.
+
+## Tests
+
+With Node.js installed, no other setup needed:
+
+```bash
+cd dnd-notetaker
+node --test tests/readiness.test.js
 ```
 
 ## Status

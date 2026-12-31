@@ -130,10 +130,45 @@
 
 .tag-pill {
     background-color: var(--color-accent);
-    color: var(--color-bg);
+    color: #fff; /* the dark background color was unreadable on red */
     padding: 0.15rem 0.6rem;
     border-radius: 999px;
     font-size: 0.8rem;
+}
+
+/* Backup section on the campaigns page (js/backup.js) */
+.backup-section {
+    margin-top: 2rem;
+    max-width: 600px;
+}
+
+/* Login, signup and password pages */
+.auth-form {
+    max-width: 320px;
+}
+
+.auth-form label {
+    display: block;
+    margin-top: 0.75rem;
+}
+
+.auth-form input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem;
+}
+
+.auth-form button {
+    margin: 1rem 0;
+}
+
+main a {
+    color: var(--color-text);
+}
+
+.nav-account {
+    font-size: 0.9rem;
+    margin-left: 1rem;
 }
 
 /* Breadcrumb showing the active campaign, injected by nav.js */
@@ -152,6 +187,7 @@
 .session-card.editing .field-date,
 .session-card.editing .summary-preview,
 .session-card.editing .summary-full,
+.session-card.editing .tag-list,
 .campaign-card.editing .field-name,
 .campaign-card.editing .field-description,
 .campaign-card.editing .campaign-session-count,

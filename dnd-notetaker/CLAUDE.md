@@ -19,14 +19,25 @@ dnd-notetaker/
   index.html        <- landing / dashboard
   css/style.css      <- all styles
   js/
-    app.js           <- router & shared logic
-    storage.js        <- localStorage wrapper (save/load/delete/list)
-    sessions.js       <- session notes logic
-    characters.js      <- character tracker logic (not started)
-    world.js           <- world-building logic (not started)
+    storage.js        <- async localStorage wrapper + shared helpers
+    campaigns.js       <- campaign list
+    sessions.js       <- session list and new-session card
+    sessionPanel.js    <- side panel: tabs, split view, autosave
+    characters.js      <- basic character cards
+    config.js          <- Supabase URL and key; blank = localStorage only
+    supabaseClient.js  <- loads the Supabase library when config is filled in
+    auth.js            <- sign up, log in, log out, reset, requireLogin
+    authPages.js       <- forms on the login/signup/reset pages
+    cloudStorage.js    <- Supabase version of storage, field-to-column mapping
+    backup.js          <- export/import all notes as JSON
+    nav.js             <- campaign-scoped nav links and breadcrumb
+  supabase/            <- SQL migrations and SETUP.md
+  _headers             <- security headers for Cloudflare Pages
+  tests/
+    readiness.test.js  <- run with: node --test tests/readiness.test.js
   pages/
+    campaigns.html
     sessions.html
-    sessions-new.html
     characters.html
     world.html
   assets/icons/
@@ -34,18 +45,18 @@ dnd-notetaker/
 
 ## Current status
 **Phase 1 — Foundation: COMPLETE**
-- `storage.js`: `saveItem`, `loadItem`, `deleteItem`, `listItems` — working.
-- `app.js`: `updateDashboard` — working.
-- `index.html` dashboard, `style.css` dark fantasy tavern palette, skeleton pages for
+- `storage.js`: `saveItem`, `loadItem`, `loadItems`, `deleteItem`, `listItems` — working,
+  all async (use `await`).
+- `index.html` welcome page (dashboard planned for Unit 5a), `style.css` dark fantasy tavern palette, skeleton pages for
   sessions/characters/world — all confirmed working in browser.
 
-**Phase 2 — Session Notes: IN PROGRESS**
+**Phase 2 — Session Notes: COMPLETE** (search is planned for Unit 5a)
 - `renderSessions()` in `sessions.js` — confirmed working.
 - `sessions.html` and `sessions-new.html` — structured.
 - New-session form handler — approach established: `event.preventDefault()`, title
   defaults to `"Untitled Session"` if blank, tags parsed via
   `.split(",").map(s => s.trim())`.
-- **New feature in progress (not yet built):** Campaigns layer above sessions.
+- **Campaigns layer above sessions (built):**
   - Campaign list lives on a **new `campaigns.html`** page (index.html becomes a
     simple home/welcome screen).
   - Current campaign is tracked via **URL query param**:
@@ -68,9 +79,15 @@ dnd-notetaker/
     `attachDraftSessionCardListeners` / `.edit-fields`) is unrelated and still works the
     same way — it wasn't touched by the panel feature.
 
-**Not started:** Phase 3 (Character Tracker), Phase 4 (World-Building /
-Leaflet.js maps), Phase 5 (Markdown editing, tag org, polish), backend migration to
-Supabase/Firebase.
+**Unit R — Readiness: COMPLETE** — backup export/import, newest-first sorting, tags on
+session cards, viewport tags, escaped campaign name in the nav.
+
+**Unit 0a (Supabase and auth): framework built, switched off** until `js/config.js` is
+filled in (`supabase/SETUP.md`). Keep it off for real notes until 0b and 0e are done. The full build
+order and feature list is `aidlc-docs/inception/plans/full-app-feature-plan.md`.
+
+**Partly built:** Phase 3 (Character Tracker) has name, description and tags only.
+**Not started:** Phase 4 (World-Building / Leaflet.js maps), Phase 5 (polish).
 
 ## Data models (from project roadmap)
 
@@ -171,14 +188,25 @@ no ceremony. Check here before re-deciding something already settled.
   auth/cloud infra yet" rationale no longer applies once Supabase Auth exists). See
   `aidlc-docs/aidlc-state.md` Extension Configuration and
   `aidlc-docs/construction/0a-supabase-auth/nfr-requirements/` for compliance detail.
+- Full app feature plan approved (2026-12-30): adds Units R, 6 (launch) and 7 (DM tools)
+  and moves 0e ahead of 0c. See `aidlc-docs/inception/plans/full-app-feature-plan.md`.
+- `storage.js` is async everywhere, even on localStorage. Lists use `loadItems(prefix)`,
+  not `listItems` plus `loadItem` in a loop, so Supabase can answer in one request.
+- One switch picks the storage: blank `js/config.js` means localStorage, filled in means
+  Supabase for all notes. Never a mix of the two.
+- Sessions and characters link to campaigns by `(owner_id, campaign_key)`, so a note can
+  only join its owner's campaign. A new field needs a column plus a line in `CLOUD_TABLES`.
+- Backup import never deletes notes. If a note differs from the backup, the user chooses
+  which version to keep.
 
 ## Bugs already hit and resolved (don't reintroduce)
 - `window.onload` conflict between `app.js` and `sessions.js` — each page should only
   load the scripts it needs.
-- `app.js` on non-dashboard pages caused null reference errors — don't include `app.js`
-  on pages other than `index.html`.
-- `listItems()` returns **keys**, not objects — must call `loadItem(key)` inside the
-  loop to get actual data.
+- Redrawing the session list wiped a half-written new session. `renderSessions()` now
+  keeps the unsaved card.
+- `forEach` doesn't wait for `await`. Use `for...of` when saving in a loop.
+- `listItems()` returns **keys**, not objects — use `loadItems(prefix)` to get
+  the actual data.
 - Duplicate `const` declarations inside loops.
 
 ## Gotchas to watch for going forward
