@@ -62,6 +62,11 @@ async function loadItems(prefix){
 
 const DEFAULT_CAMPAIGN_ID = "campaign_default";
 
+// The only values a character's type and status can have. Kept here because
+// both js/characters.js and js/backup.js check against them.
+const CHARACTER_TYPES = ["PC", "NPC"];
+const CHARACTER_STATUSES = ["alive", "dead", "missing", "unknown"];
+
 // Makes sure a "Default Campaign" exists and every session has a campaignId.
 // Safe to call on every page load - does nothing once everything is migrated.
 async function migrateSessionsToDefaultCampaign(){

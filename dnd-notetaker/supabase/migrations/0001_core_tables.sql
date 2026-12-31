@@ -42,6 +42,15 @@ create table public.characters (
     legacy_key   text not null check (legacy_key ~ '^char_[A-Za-z0-9_-]+$'),
     campaign_key text,
     name         text not null,
+    type         text check (type in ('PC', 'NPC')), -- empty for characters made before types existed
+    race         text not null default '',
+    class        text not null default '',
+    location     text not null default '',
+    status       text not null default 'unknown' check (status in ('alive', 'dead', 'missing', 'unknown')),
+    notes        text not null default '',
+    -- A small picture stored as text. The checks block links to other sites and huge files.
+    portrait     text not null default ''
+        check (portrait = '' or (portrait like 'data:image/jpeg;base64,%' and length(portrait) <= 200000)),
     description  text not null default '',
     tags         text[] not null default '{}',
     created_at   timestamptz not null default now(),

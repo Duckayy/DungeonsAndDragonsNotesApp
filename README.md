@@ -6,7 +6,7 @@ A personal campaign note-taking web app for Dungeons & Dragons players — built
 
 - **Campaigns** — create and manage multiple campaigns; everything else (sessions, world, characters) is scoped to whichever campaign you're currently viewing
 - **Sessions** — log what happened in each session (title, date, in-game date, summary, tags), sorted newest first, and edit in a side panel with tabs, split view, and autosave
-- **Characters** — track PCs and NPCs as card-style entries within a campaign
+- **Characters** — track PCs and NPCs with status, location, notes and portraits, and find anyone with search and filters
 - **World** — placeholder page for future location/world-building notes
 - **Backup** — export every note to a JSON file and import it back, with a prompt if a note has changed since
 - **Persistent storage** — everything is saved to the browser's `localStorage`, so your notes are there when you come back

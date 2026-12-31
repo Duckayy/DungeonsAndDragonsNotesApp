@@ -25,7 +25,7 @@ function loadApp(maxItems = Infinity){
     });
     // Blank settings, so these tests never touch a real online account.
     vm.runInContext('const SUPABASE_URL = "", SUPABASE_ANON_KEY = "";', app);
-    ["supabaseClient.js", "storage.js", "backup.js", "sessions.js"].forEach(file => {
+    ["supabaseClient.js", "storage.js", "backup.js", "sessions.js", "sessionPanel.js", "characters.js"].forEach(file => {
         vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), app);
     });
     app.data = data;
@@ -53,6 +53,9 @@ test("any set of notes survives export, clear, import", async () => {
             const id = ["campaign_", "session_", "char_"][random(3)] + i;
             await app.saveItem(id, {
                 id, name: text(), summary: text(), campaignId: "campaign_0",
+                race: text(), class: text(), location: text(), notes: text(),
+                type: ["PC", "NPC"][random(2)], status: ["alive", "dead", "missing", "unknown"][random(4)],
+                portrait: ["", "data:image/jpeg;base64,/9j/4A+="][random(2)],
                 tags: Array.from({ length: random(4) }, text), createdAt: random(1e9)
             });
         }
@@ -81,6 +84,9 @@ test("bad files are rejected", () => {
         wrap({ session_1: { id: "session_2" } }),
         wrap({ session_1: { id: "session_1", title: 5 } }),
         wrap({ session_1: { id: "session_1", tags: "combat" } }),
+        wrap({ char_1: { id: "char_1", type: "Wizard" } }),
+        wrap({ char_1: { id: "char_1", status: "sleepy" } }),
+        wrap({ char_1: { id: "char_1", portrait: "https://example.com/a.jpg" } }),
         wrap({ session_1: { id: "session_1", campaignId: "\"><img>" } }),
         wrap({ "session_\"><img>": { id: "session_\"><img>" } })
     ];
@@ -124,4 +130,36 @@ test("sessions sort newest first, undated ones by creation day", () => {
     ];
     sessions.sort(app.compareSessionsNewestFirst);
     assert.deepEqual(sessions.map(s => s.id), ["new-later", "new", "undated", "old"]);
+});
+
+test("character search needs every word, and combines with the filters", () => {
+    const app = loadApp();
+    const theron = { name: "Theron", type: "NPC", class: "Ranger", location: "Silverymoon", status: "alive", tags: ["ally"] };
+    const matches = (character, filters) =>
+        app.matchesCharacterFilters(character, { search: "", type: "", status: "", ...filters });
+
+    assert.equal(matches(theron, {}), true);
+    assert.equal(matches(theron, { search: "  RANGER silvery " }), true);
+    assert.equal(matches(theron, { search: "ally" }), true);
+    assert.equal(matches(theron, { search: "ranger waterdeep" }), false);
+    assert.equal(matches(theron, { search: "ranger", type: "PC" }), false);
+    assert.equal(matches(theron, { type: "NPC", status: "alive" }), true);
+
+    // Characters saved before Unit 3 only have a name, description and tags.
+    const old = { name: "Mira" };
+    assert.equal(matches(old, {}), true);
+    assert.equal(matches(old, { status: "unknown" }), true);
+    assert.equal(matches(old, { type: "NPC" }), false);
+    assert.equal(matches(old, { search: "undefined" }), false);
+});
+
+test("character cards escape everything the user typed", () => {
+    const app = loadApp();
+    const bad = "<img src=x onerror=alert(1)>\"'";
+    const html = app.buildCharacterCardHTML({
+        id: "char_1", name: bad, type: bad, race: bad, class: bad, location: bad,
+        status: bad, description: bad, portrait: bad, tags: [bad]
+    }) + app.buildCharacterFieldsHTML({ name: bad, type: bad, notes: bad, tags: bad, description: bad });
+    assert.equal(html.includes("<img src=x"), false);
+    assert.equal(html.includes('"\''), false);
 });

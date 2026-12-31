@@ -41,7 +41,7 @@
 }
 
 /* Hover-delete button + inline confirm state (saved cards only, not drafts) */
-.session-card .card-delete-btn {
+.card-delete-btn {
     display: none;
     position: absolute;
     top: 0.5rem;
@@ -54,15 +54,17 @@
     cursor: pointer;
 }
 
-.session-card:hover .card-delete-btn {
+.session-card:hover .card-delete-btn,
+.character-card:hover .card-delete-btn,
+.card-delete-btn:focus {
     display: inline-block;
 }
 
-.session-card.confirming-delete .card-delete-btn {
+.confirming-delete .card-delete-btn.card-delete-btn {
     display: none;
 }
 
-.session-card .delete-confirm {
+.delete-confirm {
     display: none;
     align-items: center;
     gap: 0.5rem;
@@ -71,7 +73,7 @@
     border-top: 1px solid var(--color-accent);
 }
 
-.session-card.confirming-delete .delete-confirm {
+.confirming-delete .delete-confirm {
     display: flex;
 }
 
@@ -113,6 +115,50 @@
     cursor: pointer;
     border: 1px solid var(--color-accent);
     max-width: 300px;
+}
+
+.character-card {
+    position: relative; /* anchors the hover delete button */
+}
+
+/* Characters: search bar, portrait and badges (js/characters.js) */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 0.5rem;
+}
+
+.filter-bar[hidden] {
+    display: none; /* "display: flex" above would otherwise beat the hidden attribute */
+}
+
+.portrait {
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    border: 1px solid var(--color-text);
+    display: block;
+    margin-top: 0.5rem;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    color: #fff;
+    background-color: #4a4a4a; /* unknown status */
+}
+
+.badge-type { background-color: #3b2a5c; }
+.badge-alive { background-color: #2c5e2e; }
+.badge-dead { background-color: #7a1f1f; }
+.badge-missing { background-color: #7a4a00; }
+
+
+.character-card .field-description {
+    white-space: pre-line; /* keeps the line breaks the user typed */
 }
 
 .campaign-session-count {
@@ -191,9 +237,7 @@ main a {
 .campaign-card.editing .field-name,
 .campaign-card.editing .field-description,
 .campaign-card.editing .campaign-session-count,
-.character-card.editing .field-name,
-.character-card.editing .field-description,
-.character-card.editing .tag-list {
+.character-card.editing .character-view {
     display: none;
 }
 
@@ -209,6 +253,7 @@ main a {
 }
 
 .edit-fields input,
+.edit-fields select,
 .edit-fields textarea {
     width: 100%;
     box-sizing: border-box;
@@ -229,7 +274,7 @@ main a {
 
 .save-btn {
     background-color: var(--color-accent);
-    color: var(--color-bg);
+    color: #fff; /* the dark background color was unreadable on red */
 }
 
 .cancel-btn {
@@ -323,6 +368,7 @@ main a {
 }
 
 .pane-content input,
+.pane-content select,
 .pane-content textarea {
     width: 100%;
     box-sizing: border-box;

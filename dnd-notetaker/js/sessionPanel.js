@@ -1,5 +1,7 @@
 // Session Detail Panel - OneNote-style side drawer for viewing/editing a
 // session, opened by double-clicking a session card (see js/sessions.js).
+// The characters page reuses it by swapping in its own noteType (see
+// js/characters.js), so "session" below means "whichever note is open".
 // Supports multiple tabs in one pane, and dragging a tab out to split into
 // up to 3 side-by-side panes. See aidlc-docs/construction/session-detail-panel/
 // for the full design (business rules BR1-BR20, flows, etc.).
@@ -8,7 +10,32 @@
 // tabs to). Every other pane is a single-tab pane created by dragging a tab
 // out (detachToSplit) - drag-to-split never adds a second tab to a pane that
 // already came from a split, only the main pane grows via open().
+
+// Everything the panel needs to know about one kind of note.
+const SESSION_NOTE_TYPE = {
+    prefix: "session_",
+    nameField: "title",             // the field shown on the tab
+    defaultName: "Untitled Session",
+    refreshList: () => renderSessions(), // runs after each autosave
+    buildFieldsHTML(session){
+        const tagsValue = Array.isArray(session.tags) ? session.tags.join(", ") : (session.tags || "");
+        return `
+                <label>Title</label>
+                <input type="text" class="panel-field" data-field="title" value="${escapeHtml(session.title || "")}" data-testid="session-panel-title-input">
+                <label>Date</label>
+                <input type="date" class="panel-field" data-field="date" value="${escapeHtml(session.date || "")}" data-testid="session-panel-date-input">
+                <label>In-Game Date</label>
+                <input type="text" class="panel-field" data-field="inGameDate" value="${escapeHtml(session.inGameDate || "")}" data-testid="session-panel-ingamedate-input">
+                <label>Tags (comma-separated)</label>
+                <input type="text" class="panel-field" data-field="tags" value="${escapeHtml(tagsValue)}" data-testid="session-panel-tags-input">
+                <label>Summary</label>
+                <textarea class="panel-field panel-summary-input" data-field="summary" data-testid="session-panel-summary-input">${escapeHtml(session.summary || "")}</textarea>`;
+    },
+    attachListeners(){} // sessions have no extra buttons in the panel
+};
+
 const SessionPanel = {
+    noteType: SESSION_NOTE_TYPE,
     panes: [],
     MAX_PANES: 3,
     SAVE_DEBOUNCE_MS: 1500,
@@ -24,7 +51,8 @@ const SessionPanel = {
 
     async initFromURL(){
         const params = new URLSearchParams(window.location.search);
-        const requestedIds = (params.get("open") || "").split(",").filter(Boolean);
+        const requestedIds = (params.get("open") || "").split(",")
+            .filter(id => id.startsWith(this.noteType.prefix)); // ignore other kinds of note
         const loaded = await Promise.all(requestedIds.map(id => loadItem(id)));
         requestedIds.forEach((id, index) => {
             if (loaded[index]) this._sessions[id] = loaded[index];
@@ -221,15 +249,16 @@ const SessionPanel = {
         if (!(await loadItem(sessionId))) return; // BR14: session was deleted, don't recreate it
 
         const toSave = { ...draft };
-        toSave.title = (toSave.title || "").trim() || "Untitled Session"; // BR12
+        const { nameField, defaultName } = this.noteType;
+        toSave[nameField] = (toSave[nameField] || "").trim() || defaultName; // BR12
         if (typeof toSave.tags === "string"){
             toSave.tags = toSave.tags.split(",").map(s => s.trim()).filter(Boolean); // BR13
         }
 
         await saveItem(sessionId, toSave);
         this._sessions[sessionId] = toSave;
-        await renderSessions(); // list card reflects the edit; panel DOM is untouched
-        this._updateTabLabel(sessionId, toSave.title); // keep the tab bar's title in sync without a full render()
+        await this.noteType.refreshList(); // list card reflects the edit; panel DOM is untouched
+        this._updateTabLabel(sessionId, toSave[nameField]); // keep the tab bar's title in sync without a full render()
     },
 
     _updateTabLabel(sessionId, title){
@@ -293,29 +322,18 @@ const SessionPanel = {
                 <div class="pane-tab${isActive ? " active-tab" : ""}" draggable="true"
                      data-session-id="${sessionId}" data-pane-id="${pane.paneId}"
                      data-testid="session-panel-tab">
-                    <span>${escapeHtml(session ? session.title : "Untitled Session")}</span>
+                    <span>${escapeHtml(session ? session[this.noteType.nameField] : this.noteType.defaultName)}</span>
                     <span class="pane-tab-close" data-testid="session-panel-tab-close">&times;</span>
                 </div>`;
         }).join("");
 
         const activeSession = this._getSessionData(pane.activeTabSessionId) || {};
-        const tagsValue = Array.isArray(activeSession.tags) ? activeSession.tags.join(", ") : (activeSession.tags || "");
 
         return `
         <div class="panel-pane" data-pane-id="${pane.paneId}"${widthStyle}>
             <div class="pane-resize-handle" data-pane-id="${pane.paneId}" data-testid="session-panel-resize-handle"></div>
             <div class="pane-tab-bar" data-pane-id="${pane.paneId}">${tabsHTML}</div>
-            <div class="pane-content" data-session-id="${pane.activeTabSessionId}">
-                <label>Title</label>
-                <input type="text" class="panel-field" data-field="title" value="${escapeHtml(activeSession.title || "")}" data-testid="session-panel-title-input">
-                <label>Date</label>
-                <input type="date" class="panel-field" data-field="date" value="${escapeHtml(activeSession.date || "")}" data-testid="session-panel-date-input">
-                <label>In-Game Date</label>
-                <input type="text" class="panel-field" data-field="inGameDate" value="${escapeHtml(activeSession.inGameDate || "")}" data-testid="session-panel-ingamedate-input">
-                <label>Tags (comma-separated)</label>
-                <input type="text" class="panel-field" data-field="tags" value="${escapeHtml(tagsValue)}" data-testid="session-panel-tags-input">
-                <label>Summary</label>
-                <textarea class="panel-field panel-summary-input" data-field="summary" data-testid="session-panel-summary-input">${escapeHtml(activeSession.summary || "")}</textarea>
+            <div class="pane-content" data-session-id="${pane.activeTabSessionId}">${this.noteType.buildFieldsHTML(activeSession)}
             </div>
         </div>`;
     },
@@ -409,6 +427,8 @@ const SessionPanel = {
                 this.handleFieldChange(sessionId, fieldEl.dataset.field, fieldEl.value);
             });
         });
+
+        this.noteType.attachListeners(container);
     }
 };
 

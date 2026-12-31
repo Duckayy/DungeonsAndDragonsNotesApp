@@ -22,8 +22,8 @@ dnd-notetaker/
     storage.js        <- async localStorage wrapper + shared helpers
     campaigns.js       <- campaign list
     sessions.js       <- session list and new-session card
-    sessionPanel.js    <- side panel: tabs, split view, autosave
-    characters.js      <- basic character cards
+    sessionPanel.js    <- side panel shared by sessions and characters
+    characters.js      <- character list, search, filters, portraits
     config.js          <- Supabase URL and key; blank = localStorage only
     supabaseClient.js  <- loads the Supabase library when config is filled in
     auth.js            <- sign up, log in, log out, reset, requireLogin
@@ -86,7 +86,9 @@ session cards, viewport tags, escaped campaign name in the nav.
 filled in (`supabase/SETUP.md`). Keep it off for real notes until 0b and 0e are done. The full build
 order and feature list is `aidlc-docs/inception/plans/full-app-feature-plan.md`.
 
-**Partly built:** Phase 3 (Character Tracker) has name, description and tags only.
+**Unit 3 (Characters): COMPLETE**: all fields below except `linkedSessions` (Unit 5a), search,
+type and status filters, portraits, side panel editing, inline delete.
+
 **Not started:** Phase 4 (World-Building / Leaflet.js maps), Phase 5 (polish).
 
 ## Data models (from project roadmap)
@@ -114,7 +116,7 @@ Campaign (new, not yet formalized — propose fields, confirm with Ashton before
 }
 ```
 
-Character (Phase 3, not started):
+Character (built; `type` is missing on characters made before Unit 3):
 ```js
 {
   id: "char_1715000000000",
@@ -127,7 +129,8 @@ Character (Phase 3, not started):
   description: "...",
   notes: "...",
   tags: ["ally", "quest-giver"],
-  linkedSessions: ["session_..."],
+  portrait: "data:image/jpeg;base64,...", // 240px square, "" if none
+  linkedSessions: ["session_..."],  // not built yet (Unit 5a)
   createdAt: 1715000000000
 }
 ```
@@ -196,6 +199,10 @@ no ceremony. Check here before re-deciding something already settled.
   Supabase for all notes. Never a mix of the two.
 - Sessions and characters link to campaigns by `(owner_id, campaign_key)`, so a note can
   only join its owner's campaign. A new field needs a column plus a line in `CLOUD_TABLES`.
+- Characters hold story details only: no level, HP, AC or ability scores (Decision 4).
+- The side panel is reused by setting `SessionPanel.noteType` (see `characters.js`), not by
+  copying it. Load `sessionPanel.js` before the page's own script.
+- Portraits are shrunk to 240px and saved as text inside the character, so backups include them.
 - Backup import never deletes notes. If a note differs from the backup, the user chooses
   which version to keep.
 

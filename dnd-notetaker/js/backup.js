@@ -10,7 +10,11 @@ const BACKUP_PREFIXES = ["campaign_", "session_", "char_"];
 const BACKUP_KEY_PATTERN = /^(campaign|session|char)_[A-Za-z0-9_-]+$/;
 
 // Every field in our data models that should hold plain text.
-const BACKUP_TEXT_FIELDS = ["name", "title", "description", "summary", "date", "inGameDate"];
+const BACKUP_TEXT_FIELDS = ["name", "title", "description", "summary", "date", "inGameDate",
+    "race", "class", "location", "notes"];
+
+// Portraits must be image data made by this app, never a link to another site.
+const BACKUP_PORTRAIT_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
 // ---- Export ----
 
@@ -92,7 +96,13 @@ function isValidBackupItem(key, item){
     const campaignIsValid = item.campaignId === undefined ||
         (typeof item.campaignId === "string" && BACKUP_KEY_PATTERN.test(item.campaignId));
 
-    return textIsValid && tagsAreValid && createdAtIsValid && campaignIsValid;
+    const typeIsValid = item.type === undefined || CHARACTER_TYPES.includes(item.type);
+    const statusIsValid = item.status === undefined || CHARACTER_STATUSES.includes(item.status);
+    const portraitIsValid = item.portrait === undefined || item.portrait === "" ||
+        (typeof item.portrait === "string" && BACKUP_PORTRAIT_PATTERN.test(item.portrait));
+
+    return textIsValid && tagsAreValid && createdAtIsValid && campaignIsValid &&
+        typeIsValid && statusIsValid && portraitIsValid;
 }
 
 // Sorts the backup's keys into new notes and notes that differ from what's

@@ -20,9 +20,32 @@
 
     <main>
          <h1>Characters</h1>
+         <!-- Search and filters (js/characters.js). Hidden until a campaign is picked. -->
+         <div id="character-filters" class="filter-bar" hidden>
+             <label>Search <input type="search" id="character-search" placeholder="ranger silverymoon"></label>
+             <label>Type
+                 <select id="character-type-filter">
+                     <option value="">All</option>
+                     <option value="PC">PCs</option>
+                     <option value="NPC">NPCs</option>
+                 </select>
+             </label>
+             <label>Status
+                 <select id="character-status-filter">
+                     <option value="">All</option>
+                     <option value="alive">Alive</option>
+                     <option value="dead">Dead</option>
+                     <option value="missing">Missing</option>
+                     <option value="unknown">Unknown</option>
+                 </select>
+             </label>
+         </div>
          <div id="character-list"></div>
          <button id="new-character-btn">+ Create New Character</button>
     </main>
+
+    <!-- Side panel(s) for editing characters render here (js/sessionPanel.js) -->
+    <div id="session-panel-container"></div>
 
     <!-- script tags here -->
     <script src="../js/config.js"></script>
@@ -30,6 +53,8 @@
     <script src="../js/auth.js"></script>
     <script src="../js/cloudStorage.js"></script>
     <script src="../js/storage.js"></script>
+    <!-- sessionPanel.js must come first: characters.js customizes it -->
+    <script src="../js/sessionPanel.js"></script>
     <script src="../js/characters.js"></script>
     <script src="../js/nav.js"></script>
 </body>

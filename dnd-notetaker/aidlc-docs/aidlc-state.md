@@ -90,3 +90,8 @@
 - [ ] Build and Test — EXECUTE (ALWAYS)
 - [ ] Application Design — SKIPPED for now (no new components being architected until a phase is picked to build)
 - [ ] Units Generation — deferred until a specific phase is chosen to implement
+
+## 🟢 CONSTRUCTION PHASE (unit: 3 — Characters)
+- [x] Functional Design (`aidlc-docs/construction/3-characters/functional-design/`)
+- [ ] NFR Requirements, NFR Design, Infrastructure Design — SKIPPED (nothing new)
+- [x] Code Generation (`aidlc-docs/construction/3-characters/code/summary.md`) — built and tested, pending user review

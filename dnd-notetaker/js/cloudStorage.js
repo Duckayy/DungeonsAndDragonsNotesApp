@@ -18,7 +18,9 @@ const CLOUD_TABLES = {
     char_: {
         table: "characters",
         columns: {
-            campaignId: "campaign_key", name: "name", description: "description",
+            campaignId: "campaign_key", name: "name", type: "type", race: "race",
+            class: "class", location: "location", status: "status",
+            description: "description", notes: "notes", portrait: "portrait",
             tags: "tags", createdAt: "created_at"
         }
     }
