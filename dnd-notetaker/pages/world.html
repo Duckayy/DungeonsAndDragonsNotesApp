@@ -19,9 +19,27 @@
     </nav>
 
     <main>
-        <!-- your two cards here -->
          <h1>World</h1>
+         <!-- Tabs, search and gold (js/world.js). Hidden until a campaign is picked. -->
+         <div id="world-controls" hidden>
+             <div id="world-tabs" class="world-tabs"></div>
+             <div class="filter-bar">
+                 <label>Search <input type="search" id="world-search"></label>
+             </div>
+             <div id="party-gold-row" class="filter-bar" hidden>
+                 <label>Party gold <input type="text" id="party-gold" placeholder="250 gp, 14 sp"></label>
+                 <span id="party-gold-status" role="status"></span>
+             </div>
+             <button id="new-world-btn">+ Create New</button>
+         </div>
+         <div id="world-list"></div>
+         <!-- Name suggestions for text boxes -->
+         <datalist id="character-names"></datalist>
+         <datalist id="location-names"></datalist>
     </main>
+
+    <!-- Side panel(s) for editing entries render here (js/sessionPanel.js) -->
+    <div id="session-panel-container"></div>
 
     <!-- script tags here -->
 
@@ -30,6 +48,10 @@
     <script src="../js/auth.js"></script>
     <script src="../js/cloudStorage.js"></script>
     <script src="../js/storage.js"></script>
+    <!-- These two must come before world.js, which uses both -->
+    <script src="../js/noteCards.js"></script>
+    <script src="../js/sessionPanel.js"></script>
+    <script src="../js/world.js"></script>
     <script src="../js/nav.js"></script>
 </body>
 </html>

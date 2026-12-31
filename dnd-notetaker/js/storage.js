@@ -67,6 +67,11 @@ const DEFAULT_CAMPAIGN_ID = "campaign_default";
 const CHARACTER_TYPES = ["PC", "NPC"];
 const CHARACTER_STATUSES = ["alive", "dead", "missing", "unknown"];
 
+// The same for world entries (js/world.js).
+const WORLD_KINDS = ["location", "faction", "lore", "item", "quest"];
+const LOCATION_TYPES = ["city", "dungeon", "region", "tavern", "wilderness", "other"];
+const QUEST_STATUSES = ["open", "completed", "failed"];
+
 // Makes sure a "Default Campaign" exists and every session has a campaignId.
 // Safe to call on every page load - does nothing once everything is migrated.
 async function migrateSessionsToDefaultCampaign(){

@@ -22,8 +22,10 @@ dnd-notetaker/
     storage.js        <- async localStorage wrapper + shared helpers
     campaigns.js       <- campaign list
     sessions.js       <- session list and new-session card
-    sessionPanel.js    <- side panel shared by sessions and characters
+    sessionPanel.js    <- side panel shared by sessions, characters and world
+    noteCards.js       <- cards, new-note form and delete shared by characters and world
     characters.js      <- character list, search, filters, portraits
+    world.js           <- locations, factions, lore, items, quests, party gold
     config.js          <- Supabase URL and key; blank = localStorage only
     supabaseClient.js  <- loads the Supabase library when config is filled in
     auth.js            <- sign up, log in, log out, reset, requireLogin
@@ -89,7 +91,9 @@ order and feature list is `aidlc-docs/inception/plans/full-app-feature-plan.md`.
 **Unit 3 (Characters): COMPLETE**: all fields below except `linkedSessions` (Unit 5a), search,
 type and status filters, portraits, side panel editing, inline delete.
 
-**Not started:** Phase 4 (World-Building / Leaflet.js maps), Phase 5 (polish).
+**Unit 4a (World entries): COMPLETE**: nested locations, factions, lore, items, quests, party gold.
+
+**Not started:** Unit 4b (Leaflet.js maps), Phase 5 (links, search, polish).
 
 ## Data models (from project roadmap)
 
@@ -135,21 +139,28 @@ Character (built; `type` is missing on characters made before Unit 3):
 }
 ```
 
-Location (Phase 4, not started):
+World entry (built, `js/world.js`). Locations, factions, lore, items and quests all use it:
 ```js
 {
-  id: "loc_1715000000000",
+  id: "world_1715000000000",
+  campaignId: "campaign_...",
+  kind: "location",         // location | faction | lore | item | quest
   name: "The Sunken Citadel",
-  type: "dungeon",          // city | dungeon | region | tavern | wilderness | other
-  parentLocation: "loc_...", // nullable, allows nesting
   description: "...",
   notes: "...",
   tags: ["dangerous", "undead"],
-  linkedCharacters: ["char_..."],
-  linkedSessions: ["session_..."],
-  createdAt: 1715000000000
+  createdAt: 1715000000000,
+  // locations only
+  type: "dungeon",          // city | dungeon | region | tavern | wilderness | other
+  parentId: "world_...",    // "" at the top level
+  // items only
+  holder: "Theron", quantity: "2", foundAt: "Kharduun",
+  // quests only
+  status: "open",           // open | completed | failed
+  giver: "Mira", reward: "500 gp"
 }
 ```
+Shared party gold is `partyGold` (text) on the campaign.
 
 ## Decisions
 One line per architecture/design decision, appended as they happen — no timestamps,
@@ -202,6 +213,9 @@ no ceremony. Check here before re-deciding something already settled.
 - Characters hold story details only: no level, HP, AC or ability scores (Decision 4).
 - The side panel is reused by setting `SessionPanel.noteType` (see `characters.js`), not by
   copying it. Load `sessionPanel.js` before the page's own script.
+- All world entries share one id prefix (`world_`) and one table, told apart by `kind`. This
+  replaces the planned `loc_` ids. Quests and party inventory are in 1.0 (Decision 5).
+- Characters match a location by its name for now. Unit 5a replaces this with real links.
 - Portraits are shrunk to 240px and saved as text inside the character, so backups include them.
 - Backup import never deletes notes. If a note differs from the backup, the user chooses
   which version to keep.

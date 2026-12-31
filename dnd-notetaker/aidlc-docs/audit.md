@@ -606,3 +606,11 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit 3, Functional Design and Code Generation.
 
 ---
+
+## Autonomous Work - Units 3 and 4a Done
+**Timestamp**: 2026-12-31T08:55:07Z
+**User Input**: "work autonomously" (continued)
+**AI Response**: Built, tested and committed Units 3 and 4a locally. Used the recommended Decision 5 answer (A, quests and party inventory). Stopped with the session at 53%, near the earlier 60% limit. Not pushed.
+**Context**: CONSTRUCTION - Units 3 and 4a, pending review.
+
+---

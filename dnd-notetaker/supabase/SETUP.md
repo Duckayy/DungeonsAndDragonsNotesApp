@@ -5,7 +5,7 @@ The code is ready but switched off. While `js/config.js` is blank, notes stay in
 **Wait before switching this on for your real notes.** Once it's on, the app shows only online notes. Notes already in your browser aren't deleted, but they stay hidden until the import tool (Unit 0e) is built. Export a backup from the Campaigns page first.
 
 1. Create a free project at supabase.com. Pick a US West region.
-2. Open **SQL Editor**, paste in `supabase/migrations/0001_core_tables.sql`, and run it once.
+2. Open **SQL Editor** and run each file in `supabase/migrations/` once, in number order.
 3. In the **Authentication** settings:
    - Keep email confirmation **on**. Invites depend on it.
    - Set the minimum password length to 8.

@@ -95,3 +95,8 @@
 - [x] Functional Design (`aidlc-docs/construction/3-characters/functional-design/`)
 - [ ] NFR Requirements, NFR Design, Infrastructure Design — SKIPPED (nothing new)
 - [x] Code Generation (`aidlc-docs/construction/3-characters/code/summary.md`) — built and tested, pending user review
+
+## 🟢 CONSTRUCTION PHASE (unit: 4a — World Entries)
+- [x] Functional Design (`aidlc-docs/construction/4a-world/functional-design/`)
+- [ ] NFR Requirements, NFR Design, Infrastructure Design — SKIPPED (nothing new)
+- [x] Code Generation (`aidlc-docs/construction/4a-world/code/summary.md`) — built and tested, pending user review

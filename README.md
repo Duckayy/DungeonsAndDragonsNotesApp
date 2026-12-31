@@ -38,7 +38,9 @@ dnd-notetaker/
     sessions.js          Session notes logic (list, create, delete)
     sessionPanel.js       Session side panel (tabs, split view, autosave)
     backup.js             Export and import all notes
+    noteCards.js          Card code shared by characters and world
     characters.js         Character tracker logic
+    world.js              Locations, factions, lore, items and quests
     nav.js                Shared nav bar / campaign-scoped breadcrumb
   pages/
     campaigns.html
@@ -64,7 +66,7 @@ node --test tests/readiness.test.js
 
 ## Status
 
-Campaigns, Sessions, and Characters are functional. World-building is a placeholder for a future phase (planned to include a map-based interface). See `dnd-notetaker/CLAUDE.md` for the detailed development log, data models, and architectural decisions.
+Campaigns, Sessions, Characters, and World are functional. Maps are planned next. See `dnd-notetaker/CLAUDE.md` for the detailed development log, data models, and architectural decisions.
 
 ## About
 

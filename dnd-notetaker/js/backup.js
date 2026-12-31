@@ -3,15 +3,16 @@
 
 const BACKUP_APP_NAME = "dnd-notetaker";
 const BACKUP_VERSION = 1;
-const BACKUP_PREFIXES = ["campaign_", "session_", "char_"];
+const BACKUP_PREFIXES = ["campaign_", "session_", "char_", "world_"];
 
 // Only letters, numbers, _ and - are allowed after the prefix. Ids end up in
 // HTML attributes and URLs, so an edited file must not sneak other characters in.
-const BACKUP_KEY_PATTERN = /^(campaign|session|char)_[A-Za-z0-9_-]+$/;
+const BACKUP_KEY_PATTERN = /^(campaign|session|char|world)_[A-Za-z0-9_-]+$/;
 
 // Every field in our data models that should hold plain text.
 const BACKUP_TEXT_FIELDS = ["name", "title", "description", "summary", "date", "inGameDate",
-    "race", "class", "location", "notes"];
+    "race", "class", "location", "notes",
+    "holder", "quantity", "foundAt", "giver", "reward", "partyGold"];
 
 // Portraits must be image data made by this app, never a link to another site.
 const BACKUP_PORTRAIT_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
@@ -96,13 +97,20 @@ function isValidBackupItem(key, item){
     const campaignIsValid = item.campaignId === undefined ||
         (typeof item.campaignId === "string" && BACKUP_KEY_PATTERN.test(item.campaignId));
 
-    const typeIsValid = item.type === undefined || CHARACTER_TYPES.includes(item.type);
-    const statusIsValid = item.status === undefined || CHARACTER_STATUSES.includes(item.status);
+    // Characters and world entries both have a type and status, with different choices.
+    const isWorldEntry = key.startsWith("world_");
+    const kindIsValid = !isWorldEntry || WORLD_KINDS.includes(item.kind);
+    const typeIsValid = item.type === undefined ||
+        (isWorldEntry ? LOCATION_TYPES : CHARACTER_TYPES).includes(item.type);
+    const statusIsValid = item.status === undefined ||
+        (isWorldEntry ? QUEST_STATUSES : CHARACTER_STATUSES).includes(item.status);
+    const parentIsValid = item.parentId === undefined || item.parentId === "" ||
+        (typeof item.parentId === "string" && BACKUP_KEY_PATTERN.test(item.parentId));
     const portraitIsValid = item.portrait === undefined || item.portrait === "" ||
         (typeof item.portrait === "string" && BACKUP_PORTRAIT_PATTERN.test(item.portrait));
 
     return textIsValid && tagsAreValid && createdAtIsValid && campaignIsValid &&
-        typeIsValid && statusIsValid && portraitIsValid;
+        kindIsValid && typeIsValid && statusIsValid && parentIsValid && portraitIsValid;
 }
 
 // Sorts the backup's keys into new notes and notes that differ from what's

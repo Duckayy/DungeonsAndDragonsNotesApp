@@ -1,5 +1,6 @@
 // Character tracker: the list with search and filters, the new-character card,
 // and the character fields shown in the side panel (js/sessionPanel.js).
+// The card code it shares with the World page is in js/noteCards.js.
 // Rules CR1-CR11: aidlc-docs/construction/3-characters/functional-design/
 
 const DEFAULT_CHARACTER_NAME = "Unnamed Character";
@@ -12,14 +13,6 @@ function getCharacterStatus(character){
     return CHARACTER_STATUSES.includes(character.status) ? character.status : "unknown";
 }
 
-function capitalize(word){
-    return word.charAt(0).toUpperCase() + word.slice(1);
-}
-
-function compareCharactersByName(a, b){
-    return (a.name || "").localeCompare(b.name || "");
-}
-
 // True if the character passes all three filters. A blank filter lets everyone
 // through. Every search word has to appear somewhere, in any field, so
 // "ranger silverymoon" finds a ranger who lives in Silverymoon.
@@ -28,13 +21,10 @@ function matchesCharacterFilters(character, filters){
     if (filters.type && character.type !== filters.type) return false;
     if (filters.status && status !== filters.status) return false;
 
-    const searchableText = [
+    return matchesSearch(filters.search, [
         character.name, character.type, character.race, character.class, character.location,
         status, character.description, character.notes, ...(character.tags || [])
-    ].join(" ").toLowerCase();
-
-    const words = filters.search.toLowerCase().split(/\s+/).filter(Boolean);
-    return words.every(word => searchableText.includes(word));
+    ]);
 }
 
 // ---- The list ----
@@ -60,7 +50,7 @@ async function renderCharacters(){
     const renderId = ++latestCharacterRender;
     const characters = (await loadItems("char_"))
         .filter(character => character.campaignId === campaignId)
-        .sort(compareCharactersByName);
+        .sort(compareByName);
     if (renderId !== latestCharacterRender) return;
 
     campaignCharacters = characters;
@@ -70,26 +60,17 @@ async function renderCharacters(){
 // Draws the characters that pass the filters. Separate from loading, so typing
 // in the search box doesn't ask storage for everything on each key press.
 function drawCharacterList(){
-    const container = document.getElementById("character-list");
     const visible = campaignCharacters.filter(character =>
         matchesCharacterFilters(character, readCharacterFilters()));
 
-    // Hold on to a half-filled new character (and the cursor) through a redraw.
-    const draftCard = container.querySelector(".character-card.new-card");
-    const focusedField = draftCard && draftCard.contains(document.activeElement)
-        ? document.activeElement : null;
-
-    container.innerHTML = visible.map(buildCharacterCardHTML).join("");
-    if (visible.length === 0 && !draftCard){
-        container.innerHTML = campaignCharacters.length === 0
-            ? "<p>No characters yet for this campaign - create one!</p>"
-            : "<p>No characters match your search.</p>";
-    }
-
-    if (draftCard) container.prepend(draftCard);
-    if (focusedField) focusedField.focus();
-
-    attachCharacterCardListeners(container);
+    drawNoteCards(
+        document.getElementById("character-list"),
+        visible.map(buildCharacterCardHTML).join(""),
+        campaignCharacters.length === 0
+            ? "No characters yet for this campaign - create one!"
+            : "No characters match your search.",
+        deleteCharacter
+    );
 }
 
 function readCharacterFilters(){
@@ -116,51 +97,20 @@ function setCharacterControlsVisible(visible){
 function buildCharacterCardHTML(character){
     const status = getCharacterStatus(character);
     const raceAndClass = [character.race, character.class].filter(Boolean).join(" ");
-    const tagsHTML = (character.tags || [])
-        .map(tag => `<span class="tag-pill">${escapeHtml(tag)}</span>`).join("");
-
-    // Optional lines are left out completely when they're blank.
-    const line = (className, text) => text ? `<p class="${className}">${escapeHtml(text)}</p>` : "";
 
     return `
-    <div class="character-card" data-id="${escapeHtml(character.id)}">
+    <div class="note-card" data-id="${escapeHtml(character.id)}">
         <button type="button" class="card-delete-btn">Delete</button>
         ${character.portrait ? `<img class="portrait" src="${escapeHtml(character.portrait)}" alt="">` : ""}
         <h2 class="field-name">${escapeHtml(character.name)}</h2>
         ${character.type ? `<span class="badge badge-type">${escapeHtml(character.type)}</span>` : ""}
         <span class="badge badge-${status}">${capitalize(status)}</span>
-        ${line("field-race-class", raceAndClass)}
-        ${line("field-location", character.location && "Location: " + character.location)}
-        ${line("field-description", character.description)}
-        <div class="tag-list">${tagsHTML}</div>
-        <div class="delete-confirm">
-            <span>Delete this character?</span>
-            <button type="button" class="confirm-delete-btn">Confirm</button>
-            <button type="button" class="cancel-delete-btn">Cancel</button>
-        </div>
+        ${buildLineHTML("field-race-class", raceAndClass)}
+        ${buildLineHTML("field-location", character.location && "Location: " + character.location)}
+        ${buildLineHTML("field-description", character.description)}
+        ${buildTagListHTML(character.tags)}
+        ${DELETE_CONFIRM_HTML}
     </div>`;
-}
-
-// Double-click opens the side panel. Delete asks for confirmation on the card.
-function attachCharacterCardListeners(container){
-    container.querySelectorAll(".character-card:not(.new-card)").forEach(card => {
-        card.addEventListener("dblclick", (event) => {
-            if (event.target.closest(".card-delete-btn, .delete-confirm")) return;
-            SessionPanel.open(card.dataset.id);
-        });
-
-        card.querySelector(".card-delete-btn").addEventListener("click", () => {
-            // Only one card can be asking for confirmation at a time.
-            container.querySelectorAll(".confirming-delete")
-                .forEach(other => other.classList.remove("confirming-delete"));
-            card.classList.add("confirming-delete");
-        });
-
-        card.querySelector(".confirm-delete-btn").addEventListener("click", () => deleteCharacter(card.dataset.id));
-        card.querySelector(".cancel-delete-btn").addEventListener("click", () => {
-            card.classList.remove("confirming-delete");
-        });
-    });
 }
 
 async function deleteCharacter(characterId){
@@ -171,84 +121,54 @@ async function deleteCharacter(characterId){
 
 // ---- Character fields, shared by the new card and the side panel ----
 
-// Builds the <option> tags for a dropdown.
-function buildOptionsHTML(values, selected){
-    return values.map(value =>
-        `<option value="${value}"${value === selected ? " selected" : ""}>${capitalize(value)}</option>`).join("");
-}
-
-// data-field is the name the value is saved under. The side panel autosaves
-// anything with the "panel-field" class.
 function buildCharacterFieldsHTML(character){
-    const tags = Array.isArray(character.tags) ? character.tags.join(", ") : (character.tags || "");
-    // Wrapping the input in its label ties them together for screen readers.
-    const textInput = (label, field, value) =>
-        `<label>${label} <input type="text" class="panel-field" data-field="${field}" value="${escapeHtml(value || "")}"></label>`;
-
     // Characters made before types existed show "Not set" until one is picked.
     const notSet = character.type ? "" : `<option value="" disabled selected>Not set</option>`;
 
     return `
-        ${textInput("Name", "name", character.name)}
+        ${buildTextInputHTML("Name", "name", character.name)}
         <label>Type <select class="panel-field" data-field="type">${notSet}${buildOptionsHTML(CHARACTER_TYPES, character.type)}</select></label>
         <label>Status <select class="panel-field" data-field="status">${buildOptionsHTML(CHARACTER_STATUSES, getCharacterStatus(character))}</select></label>
-        ${textInput("Race", "race", character.race)}
-        ${textInput("Class", "class", character.class)}
-        ${textInput("Location", "location", character.location)}
-        ${textInput("Tags (comma-separated)", "tags", tags)}
-        <label>Description <textarea class="panel-field" data-field="description">${escapeHtml(character.description || "")}</textarea></label>
-        <label>Notes <textarea class="panel-field panel-summary-input" data-field="notes">${escapeHtml(character.notes || "")}</textarea></label>`;
+        ${buildTextInputHTML("Race", "race", character.race)}
+        ${buildTextInputHTML("Class", "class", character.class)}
+        ${buildTextInputHTML("Location", "location", character.location, "location-names")}
+        ${buildTextInputHTML("Tags (comma-separated)", "tags", tagsToText(character.tags))}
+        ${buildTextareaHTML("Description", "description", character.description)}
+        ${buildTextareaHTML("Notes", "notes", character.notes, "panel-summary-input")}`;
 }
 
 // ---- "+ Create New Character" ----
 
 function addNewCharacterCard(){
-    const container = document.getElementById("character-list");
-    const existingDraft = container.querySelector(".new-card");
-    if (existingDraft){
-        existingDraft.querySelector("[data-field='name']").focus(); // one unsaved card at a time
-        return;
-    }
-    if (!container.querySelector(".character-card")) container.innerHTML = ""; // remove the "none yet" text
-
-    container.insertAdjacentHTML("afterbegin", `
-    <div class="character-card editing new-card">
-        <div class="edit-fields">
-            ${buildCharacterFieldsHTML({ type: "NPC", status: "alive" })}
-            <div class="edit-actions">
-                <button type="button" class="save-btn">Save</button>
-                <button type="button" class="cancel-btn">Cancel</button>
-            </div>
-        </div>
-    </div>`);
-
-    const card = container.querySelector(".new-card");
-    card.querySelector(".save-btn").addEventListener("click", () => saveNewCharacter(card));
-    card.querySelector(".cancel-btn").addEventListener("click", () => {
-        card.remove();
-        drawCharacterList();
-    });
-    card.querySelector("[data-field='name']").focus();
+    addDraftCard(
+        document.getElementById("character-list"),
+        "New Character",
+        buildCharacterFieldsHTML({ type: "NPC", status: "alive" }),
+        async (values, removeDraft) => {
+            const character = {
+                id: "char_" + Date.now(),
+                campaignId: getCampaignIdFromUrl(),
+                ...values,
+                name: values.name || DEFAULT_CHARACTER_NAME,
+                createdAt: Date.now()
+            };
+            await saveItem(character.id, character);
+            removeDraft(); // it's saved now, so the redraw shouldn't keep it
+            clearCharacterFilters(); // otherwise a filter could hide the new character
+            await renderCharacters();
+        },
+        drawCharacterList
+    );
 }
 
-async function saveNewCharacter(card){
-    card.querySelector(".save-btn").disabled = true; // a second click would create a duplicate
-
-    const character = {
-        id: "char_" + Date.now(),
-        campaignId: getCampaignIdFromUrl(),
-        createdAt: Date.now()
-    };
-    card.querySelectorAll("[data-field]").forEach(input => {
-        character[input.dataset.field] = input.value.trim();
-    });
-    character.name = character.name || DEFAULT_CHARACTER_NAME;
-    character.tags = parseTags(character.tags);
-
-    await saveItem(character.id, character);
-    card.remove(); // it's saved now, so the redraw shouldn't keep the draft
-    clearCharacterFilters(); // otherwise a filter could hide the new character
-    await renderCharacters();
+// Suggests the campaign's locations (from the World page) in the Location box.
+async function loadLocationSuggestions(){
+    const campaignId = getCampaignIdFromUrl();
+    if (!campaignId) return;
+    const locations = (await loadItems("world_"))
+        .filter(entry => entry.campaignId === campaignId && entry.kind === "location");
+    document.getElementById("location-names").innerHTML =
+        locations.map(location => `<option value="${escapeHtml(location.name)}">`).join("");
 }
 
 // ---- Portraits ----
@@ -335,6 +255,7 @@ SessionPanel.noteType = {
 
 window.addEventListener("load", function(){
     renderCharacters();
+    loadLocationSuggestions();
     document.getElementById("new-character-btn").addEventListener("click", addNewCharacterCard);
     ["character-search", "character-type-filter", "character-status-filter"].forEach(id => {
         document.getElementById(id).addEventListener("input", drawCharacterList);

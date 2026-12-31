@@ -6,7 +6,9 @@
 const CLOUD_TABLES = {
     campaign_: {
         table: "campaigns",
-        columns: { name: "name", description: "description", createdAt: "created_at" }
+        columns: {
+            name: "name", description: "description", partyGold: "party_gold", createdAt: "created_at"
+        }
     },
     session_: {
         table: "sessions",
@@ -22,6 +24,15 @@ const CLOUD_TABLES = {
             class: "class", location: "location", status: "status",
             description: "description", notes: "notes", portrait: "portrait",
             tags: "tags", createdAt: "created_at"
+        }
+    },
+    world_: {
+        table: "world_entries",
+        columns: {
+            campaignId: "campaign_key", kind: "kind", name: "name", type: "location_type",
+            parentId: "parent_key", holder: "holder", quantity: "quantity", foundAt: "found_at",
+            status: "quest_status", giver: "giver", reward: "reward",
+            description: "description", notes: "notes", tags: "tags", createdAt: "created_at"
         }
     }
 };
