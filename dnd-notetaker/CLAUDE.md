@@ -24,6 +24,8 @@ dnd-notetaker/
     sessions.js       <- session list and new-session card
     sessionPanel.js    <- side panel shared by sessions, characters and world
     noteCards.js       <- cards, new-note form and delete shared by characters and world
+    links.js           <- links between notes, "Mentioned in", @ suggestions
+    dashboard.js       <- campaign dashboard, search and tags
     characters.js      <- character list, search, filters, portraits
     world.js           <- locations, factions, lore, items, quests, party gold
     maps.js            <- uploaded maps and pins (Leaflet)
@@ -40,6 +42,7 @@ dnd-notetaker/
     readiness.test.js  <- run with: node --test tests/readiness.test.js
   pages/
     campaigns.html
+    dashboard.html
     sessions.html
     characters.html
     world.html
@@ -52,10 +55,10 @@ dnd-notetaker/
 **Phase 1 — Foundation: COMPLETE**
 - `storage.js`: `saveItem`, `loadItem`, `loadItems`, `deleteItem`, `listItems` — working,
   all async (use `await`).
-- `index.html` welcome page (dashboard planned for Unit 5a), `style.css` dark fantasy tavern palette, skeleton pages for
+- `index.html` welcome page, `style.css` dark fantasy tavern palette, skeleton pages for
   sessions/characters/world — all confirmed working in browser.
 
-**Phase 2 — Session Notes: COMPLETE** (search is planned for Unit 5a)
+**Phase 2 — Session Notes: COMPLETE**
 - `renderSessions()` in `sessions.js` — confirmed working.
 - `sessions.html` and `sessions-new.html` — structured.
 - New-session form handler — approach established: `event.preventDefault()`, title
@@ -91,16 +94,24 @@ session cards, viewport tags, escaped campaign name in the nav.
 filled in (`supabase/SETUP.md`). Keep it off for real notes until 0b and 0e are done. The full build
 order and feature list is `aidlc-docs/inception/plans/full-app-feature-plan.md`.
 
-**Unit 3 (Characters): COMPLETE**: all fields below except `linkedSessions` (Unit 5a), search,
+**Unit 3 (Characters): COMPLETE**: all fields below, search,
 type and status filters, portraits, side panel editing, inline delete.
 
 **Unit 4a (World entries): COMPLETE**: nested locations, factions, lore, items, quests, party gold.
 
 **Unit 4b (Maps): COMPLETE** except per-pin visibility, which waits for sharing (Unit 0d).
 
-**Not started:** Phase 5 (links, search, polish).
+**Unit 5a (Links and search): COMPLETE**: links, @ mentions, dashboard, search, tags.
+
+**Not started:** Unit 5b (writing and polish).
 
 ## Data models (from project roadmap)
+
+Sessions, characters and world entries also have:
+```js
+links: ["char_..."],      // ids of notes this one links to, missing if none
+updatedAt: 1715000000000  // last edit in the side panel, missing if never edited
+```
 
 Session:
 ```js
@@ -139,7 +150,7 @@ Character (built; `type` is missing on characters made before Unit 3):
   notes: "...",
   tags: ["ally", "quest-giver"],
   portrait: "data:image/jpeg;base64,...", // 240px square, "" if none
-  linkedSessions: ["session_..."],  // not built yet (Unit 5a)
+  locationId: "world_...",  // the location `location` refers to, "" if it's just text
   createdAt: 1715000000000
 }
 ```
@@ -236,7 +247,10 @@ no ceremony. Check here before re-deciding something already settled.
   copying it. Load `sessionPanel.js` before the page's own script.
 - All world entries share one id prefix (`world_`) and one table, told apart by `kind`. This
   replaces the planned `loc_` ids. Quests and party inventory are in 1.0 (Decision 5).
-- Characters match a location by its name for now. Unit 5a replaces this with real links.
+- Links are a list of ids on one note and are shown on both. Note text stays plain, so
+  "@Theron" in the text is not itself a link.
+- A character's `location` text matching a location's name also saves its `locationId`.
+- The dashboard is its own page per campaign. Clicking a campaign still opens its sessions.
 - Maps have their own page. Each pin is its own note, so Unit 0d can hide single pins.
 - Leaflet is stored in `vendor/`, not loaded from a CDN: it works offline and the security
   headers stay strict.
@@ -254,6 +268,8 @@ no ceremony. Check here before re-deciding something already settled.
 - `listItems()` returns **keys**, not objects — use `loadItems(prefix)` to get
   the actual data.
 - Duplicate `const` declarations inside loops.
+- Session panel labels sit beside their inputs, other pages' labels wrap them. Don't assume
+  `input.closest("label")` finds something.
 
 ## Gotchas to watch for going forward
 Event listener timing, closures/scope, async/await, DOM-not-loaded errors — flag these

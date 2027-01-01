@@ -646,3 +646,27 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit 4b, review.
 
 ---
+
+## Unit 5a (Links and Search) - Started
+**Timestamp**: 2027-01-01T05:43:04Z
+**User Input**: "if verdict is acceptable merge for me", then "Start Unit 5a"
+**AI Response**: Merged pull request 45 after confirming it was the reviewed version. Started branch `links-and-search` from `main`.
+**Context**: CONSTRUCTION - Unit 5a, Functional Design and Code Generation.
+
+---
+
+## Unit 5a (Links and Search) - First review
+**Timestamp**: 2027-01-01T05:49:13Z
+**User Input**: None. This follows the standing instruction to use pr-reviewer on every PR.
+**AI Response**: Verdict NOT ACCEPTABLE. Open notes kept out-of-date links after another note was created or deleted. Fixed that and the five smaller findings, added 4 tests, and sent it back for review.
+**Context**: CONSTRUCTION - Unit 5a, review.
+
+---
+
+## Unit 5a (Links and Search) - Second review
+**Timestamp**: 2027-01-01T05:52:33Z
+**User Input**: None. This follows the standing instruction to use pr-reviewer on every PR.
+**AI Response**: Verdict NOT ACCEPTABLE, for missing tests only. Added 7 tests and fixed five of the seven smaller findings, plus the comment links in the two new files. Left for Unit 0b: autosave reloading every note.
+**Context**: CONSTRUCTION - Unit 5a, review.
+
+---

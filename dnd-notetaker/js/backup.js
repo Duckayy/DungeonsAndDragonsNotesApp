@@ -8,6 +8,8 @@ const BACKUP_PREFIXES = ["campaign_", "session_", "char_", "world_", "map_", "pi
 // Only letters, numbers, _ and - are allowed after the prefix. Ids end up in
 // HTML attributes and URLs, so an edited file must not sneak other characters in.
 const BACKUP_KEY_PATTERN = /^(campaign|session|char|world|map|pin)_[A-Za-z0-9_-]+$/;
+// What a note may link to. The database has the same rule (0004_links.sql).
+const BACKUP_LINK_PATTERN = /^(session|char|world)_[A-Za-z0-9_-]+$/;
 
 // Every field in our data models that should hold plain text.
 const BACKUP_TEXT_FIELDS = ["name", "title", "description", "summary", "date", "inGameDate",
@@ -93,7 +95,12 @@ function isValidBackupItem(key, item){
         item[field] === undefined || typeof item[field] === "string");
     const tagsAreValid = item.tags === undefined ||
         (Array.isArray(item.tags) && item.tags.every(tag => typeof tag === "string"));
-    const createdAtIsValid = item.createdAt === undefined || Number.isFinite(item.createdAt);
+    const datesAreValid = [item.createdAt, item.updatedAt].every(date => date === undefined || Number.isFinite(date));
+    // Locations are world entries, so their ids start with world_.
+    const isLocationOrBlank = value => value === undefined || value === "" ||
+        (typeof value === "string" && value.startsWith("world_") && BACKUP_KEY_PATTERN.test(value));
+    const linksAreValid = item.links === undefined ||
+        (Array.isArray(item.links) && item.links.every(id => typeof id === "string" && BACKUP_LINK_PATTERN.test(id)));
     const campaignIsValid = item.campaignId === undefined ||
         (typeof item.campaignId === "string" && BACKUP_KEY_PATTERN.test(item.campaignId));
 
@@ -104,15 +111,14 @@ function isValidBackupItem(key, item){
         (isWorldEntry ? LOCATION_TYPES : CHARACTER_TYPES).includes(item.type);
     const statusIsValid = item.status === undefined ||
         (isWorldEntry ? QUEST_STATUSES : CHARACTER_STATUSES).includes(item.status);
-    const parentIsValid = item.parentId === undefined || item.parentId === "" ||
-        (typeof item.parentId === "string" && BACKUP_KEY_PATTERN.test(item.parentId));
+    const parentIsValid = isLocationOrBlank(item.parentId);
     const portraitIsValid = item.portrait === undefined || item.portrait === "" ||
         (typeof item.portrait === "string" && BACKUP_IMAGE_PATTERN.test(item.portrait));
 
     if (key.startsWith("map_") && !isValidBackupMap(item)) return false;
     if (key.startsWith("pin_") && !isValidBackupPin(item)) return false;
 
-    return textIsValid && tagsAreValid && createdAtIsValid && campaignIsValid &&
+    return textIsValid && tagsAreValid && datesAreValid && linksAreValid && isLocationOrBlank(item.locationId) && campaignIsValid &&
         kindIsValid && typeIsValid && statusIsValid && parentIsValid && portraitIsValid;
 }
 

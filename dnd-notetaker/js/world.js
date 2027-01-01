@@ -189,6 +189,7 @@ async function deleteWorldEntry(entryId){
     await deleteItem(entryId);
     await SessionPanel.closeTab(entryId); // does nothing if it isn't open
     await renderWorld();
+    await refreshLinkableNotes(); // the redraw below uses these for its links
     SessionPanel.render(); // an open location may have listed the deleted one
 }
 
@@ -255,6 +256,7 @@ function addNewWorldCard(){
             document.getElementById("world-search").value = "";
             await renderWorld();
             showWorldKind(kind); // the user may have switched tabs while typing
+            await refreshLinkableNotes(); // the redraw below uses these for its links
             SessionPanel.render(); // so open locations can pick the new one as a parent
         },
         drawWorld
@@ -287,16 +289,14 @@ async function savePartyGold(){
 // For an open location: the places inside it and the characters there.
 function buildLocationContentsHTML(location){
     const inside = worldEntries.filter(entry => entry.kind === "location" && entry.parentId === location.id);
-    const sameName = text => (text || "").trim().toLowerCase() === (location.name || "").trim().toLowerCase();
-    const here = worldCharacters.filter(character => sameName(character.location));
+    const locations = worldEntries.filter(entry => entry.kind === "location");
+    const here = worldCharacters.filter(character =>
+        getCharacterLocation(character, locations)?.id === location.id);
     const parent = worldEntries.find(entry => entry.kind === "location" && entry.id === location.parentId);
 
     const placeButton = place =>
         `<button type="button" class="open-entry-btn" data-open-id="${escapeHtml(place.id)}">${escapeHtml(place.name)}</button>`;
-    const characterLink = character => {
-        const query = new URLSearchParams({ campaign: getCampaignIdFromUrl(), open: character.id });
-        return `<a href="characters.html?${escapeHtml(query.toString())}">${escapeHtml(character.name)}</a>`;
-    };
+    const characterLink = character => `<a href="${escapeHtml(getNoteUrl(character))}">${escapeHtml(character.name)}</a>`;
 
     return `
         ${parent ? `<p>Inside: ${placeButton(parent)}</p>` : ""}

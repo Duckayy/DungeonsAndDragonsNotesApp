@@ -21,11 +21,12 @@ function loadApp(maxItems = Infinity, extraFiles = []){
             },
             removeItem: key => data.delete(key)
         },
-        window: { addEventListener(){} }
+        window: { addEventListener(){}, location: { search: "?campaign=campaign_1", pathname: "/pages/x.html" } },
+        URLSearchParams
     });
     // Blank settings, so these tests never touch a real online account.
     vm.runInContext('const SUPABASE_URL = "", SUPABASE_ANON_KEY = "";', app);
-    ["supabaseClient.js", "storage.js", "backup.js", "sessions.js", "noteCards.js", "sessionPanel.js", "characters.js", ...extraFiles].forEach(file => {
+    ["supabaseClient.js", "storage.js", "backup.js", "sessions.js", "noteCards.js", "links.js", "sessionPanel.js", "characters.js", ...extraFiles].forEach(file => {
         vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), app);
     });
     app.data = data;
@@ -90,6 +91,12 @@ test("bad files are rejected", () => {
         wrap({ char_1: { id: "char_1", type: "Wizard" } }),
         wrap({ char_1: { id: "char_1", status: "sleepy" } }),
         wrap({ world_1: { id: "world_1" } }),
+        wrap({ char_1: { id: "char_1", links: ["\"><img>"] } }),
+        wrap({ char_1: { id: "char_1", links: "session_1" } }),
+        wrap({ char_1: { id: "char_1", links: ["map_1"] } }),
+        wrap({ char_1: { id: "char_1", locationId: "char_2" } }),
+        wrap({ char_1: { id: "char_1", locationId: "javascript:1" } }),
+        wrap({ char_1: { id: "char_1", updatedAt: "today" } }),
         wrap({ map_1: { id: "map_1", name: "No picture" } }),
         wrap({ map_1: { id: "map_1", image: "https://example.com/a.jpg", width: 1, height: 1 } }),
         wrap({ map_1: { id: "map_1", image: "data:image/jpeg;base64," + "A".repeat(1000000), width: 1, height: 1 } }),
@@ -366,9 +373,12 @@ test("pin popups and labels escape what the user typed", async () => {
     assert.equal(label, "&lt;img src=x onerror=alert(1)&gt;");
 });
 
-test("every field of a map and a pin survives the trip to a database row", () => {
+test("every field of each kind of note survives the trip to a database row", () => {
     const app = loadApp(Infinity, ["cloudStorage.js"]);
     const notes = [
+        { id: "session_1", campaignId: "campaign_1", title: "S", date: "2025-01-01", inGameDate: "x", summary: "y", tags: ["a"], links: ["char_1"], createdAt: 5000, updatedAt: 6000 },
+        { id: "char_1", campaignId: "campaign_1", name: "T", type: "NPC", race: "r", class: "c", location: "W", locationId: "world_1", status: "alive", description: "d", notes: "n", portrait: "", tags: [], links: ["session_1"], createdAt: 5000, updatedAt: 6000 },
+        { id: "world_1", campaignId: "campaign_1", kind: "location", name: "W", type: "city", parentId: "", description: "d", notes: "n", tags: [], links: [], createdAt: 5000, updatedAt: 6000 },
         { id: "map_1", campaignId: "campaign_1", name: "Coast", image: "data:image/jpeg;base64,AA==", width: 20, height: 10, createdAt: 5000 },
         { id: "pin_1", campaignId: "campaign_1", mapId: "map_1", locationId: "world_1", label: "Here", x: 0.25, y: 1, createdAt: 5000 }
     ];
@@ -491,4 +501,485 @@ test("a new pin from the form waits for a click on the map", async () => {
     assert.equal(app.data.size, 4); // nothing saved yet
     await app.placePin({ lat: 50, lng: 50 });
     assert.equal([...app.data.values()].filter(text => JSON.parse(text).label === "Camp").length, 1);
+});
+
+test("links show on both notes, and deleted notes are left out", () => {
+    const app = loadApp();
+    const session = { id: "session_1", title: "S", links: ["char_1", "char_gone"] };
+    const theron = { id: "char_1", name: "Theron" };
+    const notes = [session, theron];
+    assert.deepEqual([...app.getLinkedNotes(session, notes)], [theron]);
+    assert.deepEqual([...app.getMentioningNotes(theron, notes)], [session]);
+    assert.equal(app.getMentioningNotes(session, notes).length, 0);
+});
+
+test("@ is only a mention at the start of a word, right before the cursor", () => {
+    const { getMentionQuery } = loadApp();
+    const query = (text, cursor = text.length) => { const found = getMentionQuery(text, cursor); return found && [found.start, found.query]; };
+    assert.deepEqual(query("@"), [0, ""]);
+    assert.deepEqual(query("met @Ther"), [4, "Ther"]);
+    assert.deepEqual(query("(@Mira Old"), [1, "Mira Old"]);
+    assert.deepEqual(query("met @Theron later", 8), [4, "The"]);
+    assert.equal(query("me@example.com"), null);
+    assert.equal(query("@Theron\nnext line"), null);
+});
+
+test("@ suggestions: best match first, and Enter never creates by surprise", () => {
+    const app = loadApp();
+    const notes = ["Old Theron", "Theron Ashvale", "Mira"].map((name, i) => ({ id: "char_" + i, name }));
+    const ask = query => {
+        const { choices, highlighted } = app.getMentionChoices(query, notes);
+        return [choices.map(c => c.note ? c.note.name : `+${c.create} ${c.name}`).join(), highlighted];
+    };
+    assert.deepEqual(ask("ther"), ["Theron Ashvale,Old Theron,+character ther,+location ther", 0]);
+    assert.deepEqual(ask("mira"), ["Mira", 0]);
+    assert.deepEqual(ask("Strahd"), ["+character Strahd,+location Strahd", -1]);
+    assert.deepEqual(ask(""), ["Old Theron,Theron Ashvale,Mira", -1]);
+    assert.deepEqual(ask("Mira went home"), ["", -1]);          // finished mention
+    assert.deepEqual(ask("Mira, then"), ["", -1]);
+    assert.equal(app.getMentionChoices("mira", notes, "char_2").choices.length, 0); // typed inside Mira's own note
+    assert.deepEqual(ask("Miranda"), ["+character Miranda,+location Miranda", -1]); // only starts like one
+    assert.deepEqual(ask("who knows what this is"), ["", -1]);  // a sentence, not a name
+});
+
+test("a character follows its location through a rename, a delete, and old data", () => {
+    const app = loadApp();
+    const places = [{ id: "world_1", name: "Waterdeep" }, { id: "world_2", name: "Neverwinter" }];
+    const where = character => app.getCharacterLocation(character, places)?.id;
+    assert.equal(where({ location: "Old Name", locationId: "world_1" }), "world_1");
+    assert.equal(where({ location: " neverWINTER " }), "world_2");
+    assert.equal(where({ location: "Neverwinter", locationId: "world_gone" }), "world_2");
+    assert.equal(where({ location: "On the road", locationId: "" }), undefined);
+    assert.equal(where({ location: "" }), undefined);
+});
+
+test("autosave saves links and the edit time, and @create saves a usable note", async () => {
+    const app = loadApp();
+    app.document = { querySelectorAll: () => [], querySelector: () => null };
+    const panel = vm.runInContext("SessionPanel", app);
+    panel.noteType.refreshList = async () => {};
+    app.setTimeout = () => 1; // autosave is run by hand below
+    app.clearTimeout = () => {};
+
+    await app.saveItem("char_1", { id: "char_1", campaignId: "campaign_1", name: "Theron", links: [], createdAt: 5 });
+    panel._sessions.char_1 = await app.loadItem("char_1");
+    const place = await app.createMentionedNote("location", "Waterdeep");
+    app.addLink("char_1", place.id);
+    app.addLink("char_1", place.id); // adding it twice changes nothing
+    app.addLink("char_1", "char_1"); // nor does linking to itself
+    await panel._flushSave("char_1");
+
+    const saved = JSON.parse(app.data.get("char_1"));
+    assert.deepEqual(saved.links, [place.id]);
+    assert.ok(saved.updatedAt > 5);
+    assert.deepEqual([place.kind, place.campaignId, place.parentId], ["location", "campaign_1", ""]);
+    app.parseBackup(JSON.stringify(await app.buildBackup())); // throws if either note is invalid
+});
+
+test("links, options and tags escape what the user typed", async () => {
+    const bad = "<img src=x onerror=alert(1)>\"";
+    const app = loadApp();
+    await app.saveItem("world_1", { id: "world_1", campaignId: "campaign_1", kind: "lore", name: bad });
+    await app.saveItem("char_1", { id: "char_1", campaignId: "campaign_1", name: bad, links: ["world_1"] });
+    await app.saveItem("char_2", { id: "char_2", campaignId: "campaign_2", name: "Elsewhere" });
+    await app.refreshLinkableNotes();
+    assert.equal(vm.runInContext("linkableNotes.length", app), 2); // not the other campaign's
+    const html = app.buildLinksSectionHTML(await app.loadItem("char_1")) + app.buildLinkOptionsHTML({ id: "char_9" }) + app.buildTagListHTML([bad]);
+    assert.equal(html.includes("<img"), false);
+    assert.match(html, /Linked notes/);
+});
+
+test("dashboard: tags count once per note and ignore case", () => {
+    const app = loadApp(Infinity, ["dashboard.js"]);
+    const notes = [{ tags: ["Ally", "ally"] }, { tags: ["ally", "loot"] }, {}];
+    assert.deepEqual([...app.countTags(notes)].map(t => t.tag.toLowerCase() + t.count), ["ally2", "loot1"]);
+    assert.equal(app.hasTag(notes[0], "ALLY"), true);
+});
+
+test("dashboard: recent notes, search and snippets", () => {
+    const app = loadApp(Infinity, ["dashboard.js"]);
+    const city = { id: "world_1", kind: "location", name: "Deepwater", createdAt: 1 };
+    const theron = { id: "char_1", name: "Theron", class: "Ranger", location: "Old Name", locationId: "world_1", createdAt: 2, updatedAt: 9 };
+    const notes = [city, { id: "session_1", title: "S", createdAt: 5 }, theron];
+    assert.deepEqual([...app.getRecentNotes(notes)].map(n => n.id), ["char_1", "session_1", "world_1"]);
+    assert.equal(app.matchesSearch("ranger deepwater", app.getSearchTexts(theron, notes)), true); // the location's new name
+    assert.equal(app.matchesSearch("undefined", app.getSearchTexts(city, notes)), false);
+
+    const snippet = app.getSnippet({ summary: "a ".repeat(200) + "dragon attacked" }, "dragon");
+    assert.ok(snippet.includes("dragon attacked") && snippet.startsWith("...") && snippet.length < 150);
+    assert.equal(app.getSnippet({}, "dragon"), "");
+});
+
+// A text box that behaves enough like a real one for the @ menu, in a campaign
+// with Theron in it. hasLabel: is the box wrapped in its label? (Characters and
+// world entries are, sessions aren't.)
+async function openMentionBox(hasLabel){
+    const app = loadApp();
+    const menu = { ...makeFakeElement(), setAttribute(){} };
+    const pane = makeFakeElement();
+    app.document = { createElement: () => menu, querySelectorAll: () => [], querySelector: () => null };
+    app.Event = class { constructor(type){ this.type = type; } };
+    app.setTimeout = () => 1;
+    app.clearTimeout = () => {};
+    const panel = vm.runInContext("SessionPanel", app);
+    panel.noteType.refreshList = async () => {};
+    await app.saveItem("session_1", { id: "session_1", campaignId: "campaign_1", title: "S" });
+    await app.saveItem("char_1", { id: "char_1", campaignId: "campaign_1", name: "Theron" });
+    panel._sessions.session_1 = await app.loadItem("session_1");
+    await app.refreshLinkableNotes();
+
+    const placedAfter = [];
+    const label = { after(){ placedAfter.push("label"); } };
+    const box = {
+        ...makeFakeElement(), isConnected: true, selectionStart: 0,
+        after(){ placedAfter.push("box"); },
+        closest: selector => selector === "label" ? (hasLabel ? label : null) : pane,
+        setAttribute(){}, removeAttribute(){},
+        setRangeText(text, start, end){
+            this.value = this.value.slice(0, start) + text + this.value.slice(end);
+            this.selectionStart = start + text.length;
+        },
+        dispatchEvent(event){ this.handlers[event.type](event); }
+    };
+    app.attachMentionMenu(box, "session_1");
+
+    const type = text => { box.value += text; box.selectionStart = box.value.length; box.handlers.input(); };
+    const press = async key => {
+        let wasUsed = false; // true if the menu took the key instead of the text box
+        box.handlers.keydown({ key, preventDefault(){ wasUsed = true; } });
+        for (let i = 0; i < 20; i++) await null; // let any saving finish
+        return wasUsed;
+    };
+    return { app, menu, pane, box, type, press, placedAfter, getLinks: () => panel._getSessionData("session_1").links };
+}
+
+test("@ menu: Enter fills in the name and links it, with or without a label around the box", async () => {
+    for (const hasLabel of [true, false]){
+        const { menu, box, type, press, placedAfter, getLinks } = await openMentionBox(hasLabel);
+        assert.deepEqual(placedAfter, [hasLabel ? "label" : "box"]);
+        type("Met @the");
+        assert.equal(menu.hidden, false);
+        assert.equal(await press("Enter"), true);
+        assert.equal(box.value, "Met @Theron ");
+        assert.deepEqual([...getLinks()], ["char_1"]);
+        assert.equal(menu.hidden, true);
+        assert.equal(await press("Enter"), false); // closed, so Enter is a new line again
+    }
+});
+
+test("@ menu: creating needs an arrow key first, and Escape closes", async () => {
+    const { app, menu, box, type, press, getLinks } = await openMentionBox(false);
+    type("@Strahd");
+    assert.equal(await press("Enter"), false);
+    assert.equal(app.data.size, 2); // nothing was created
+    await press("ArrowDown");
+    assert.equal(await press("Enter"), true);
+    const created = [...app.data.values()].map(text => JSON.parse(text)).find(note => note.name === "Strahd");
+    assert.ok(created.id.startsWith("char_"));
+    assert.deepEqual([...getLinks()], [created.id]);
+    assert.equal(box.value, "@Strahd ");
+
+    type("and @the");
+    await press("Escape");
+    assert.equal(menu.hidden, true);
+});
+
+test("@ menu: if creating fails, the text stays and no link is added", async () => {
+    const { app, pane, box, type, press, getLinks } = await openMentionBox(false);
+    app.saveItem = async () => { throw new Error("full"); };
+    type("@Strahd");
+    await press("ArrowDown");
+    await press("Enter");
+    assert.equal(box.value, "@Strahd");
+    assert.equal(getLinks(), undefined);
+    assert.match(pane.querySelector(".link-status").textContent, /Couldn't create/);
+});
+
+test("a link that isn't saved yet already shows on the other note", async () => {
+    const { app } = await openMentionBox(false);
+    app.addLink("session_1", "char_1");
+    assert.match(app.buildLinkListsHTML({ id: "char_1", name: "Theron" }), /Mentioned in/);
+});
+
+test("picking a location saves its id, and plain text clears it", async () => {
+    const app = loadApp();
+    vm.runInContext('characterLocations = [{ id: "world_1", kind: "location", name: "Waterdeep", campaignId: "campaign_1" }]', app);
+    assert.equal(app.findLocationId("waterDEEP "), "world_1");
+    assert.equal(app.findLocationId("On the road"), "");
+    const card = app.buildCharacterCardHTML({ id: "char_1", name: "T", location: "Old", locationId: "world_1" });
+    assert.match(card, /world\.html\?[^"]*open=world_1">Waterdeep</);
+});
+
+test("dashboard draws the overview, tag results and search results for this campaign", async () => {
+    const app = loadApp(Infinity, ["dashboard.js"]);
+    const elements = {};
+    app.document = { getElementById: id => elements[id] ||= makeFakeElement() };
+    const add = note => app.saveItem(note.id, { campaignId: "campaign_1", ...note });
+    await add({ id: "session_1", title: "Older", date: "2025-01-01" });
+    await add({ id: "session_2", title: "Newest", date: "2025-02-01", summary: "A dragon!" });
+    await add({ id: "world_1", kind: "quest", status: "open", name: "Save the town", tags: ["Main"] });
+    await add({ id: "world_2", kind: "quest", status: "failed", name: "Lost cause" });
+    await add({ id: "map_1", name: "Dragon Lair" });
+    await add({ id: "map_2", name: "Dragon Elsewhere", campaignId: "campaign_2" });
+    await app.refreshLinkableNotes();
+    vm.runInContext("dashboardNotes = linkableNotes", app);
+
+    const draw = async query => {
+        app.window.location.search = "?campaign=campaign_1" + query;
+        await app.drawDashboard();
+        return elements["dashboard-content"].innerHTML;
+    };
+    const overview = await draw("");
+    assert.match(overview, /Latest session<\/h2>\s*<h3><a[^>]*>Newest</);
+    const quests = overview.split("Open quests")[1].split("Recently edited")[0];
+    assert.ok(quests.includes("Save the town") && !quests.includes("Lost cause"));
+
+    const tagged = await draw("&tag=main");
+    assert.ok(tagged.includes("(1)") && tagged.includes("Save the town"));
+    const found = await draw("&q=dragon");
+    assert.ok(found.includes("(2)") && found.includes("Newest") && found.includes("Dragon Lair") && !found.includes("Elsewhere"));
+    assert.match(await draw("&q=nothinghere"), /Nothing matches/);
+    assert.equal((await draw("&tag=%3Cimg%3E")).includes("<img"), false);
+});
+
+// The app with Theron (linked to Mira) open in the side panel.
+async function openTheron(extraFiles = []){
+    const app = loadApp(Infinity, extraFiles);
+    const lists = { innerHTML: "" };
+    const select = { value: "", innerHTML: "", selectedIndex: 0 };
+    const addButton = makeFakeElement();
+    lists.addEventListener = (type, handler) => { lists[type] = handler; };
+    const section = { querySelector: selector => ({ ".link-select": select, ".add-link-btn": addButton })[selector] || lists };
+    const pane = { dataset: { sessionId: "char_1" }, querySelector: () => section, querySelectorAll: () => [] };
+    app.document = {
+        getElementById: () => makeFakeElement(), querySelector: () => null,
+        querySelectorAll: selector => selector === ".pane-content" ? [pane] : []
+    };
+    app.setTimeout = () => 1;
+    app.clearTimeout = () => {};
+    const theron = { id: "char_1", campaignId: "campaign_1", name: "Theron", links: ["char_2", "world_1", "session_1"] };
+    await app.saveItem("char_1", theron);
+    await app.saveItem("char_2", { id: "char_2", campaignId: "campaign_1", name: "Mira" });
+    await app.saveItem("world_1", { id: "world_1", campaignId: "campaign_1", kind: "lore", name: "Old Lore" });
+    await app.saveItem("session_1", { id: "session_1", campaignId: "campaign_1", title: "The Mines" });
+    const panel = vm.runInContext("SessionPanel", app);
+    panel._sessions.char_1 = theron;
+    // The full panel redraw isn't faked, only the part that lists links.
+    panel.render = () => app.redrawLinkSections();
+    await app.updateOpenLinks();
+    return { app, lists, select, panel, section, pane };
+}
+
+test("deleting any note takes it out of the links of a note that's open", async () => {
+    const cases = [
+        ["Mira", app => app.deleteCharacter("char_2")],
+        ["Old Lore", app => app.deleteWorldEntry("world_1")],
+        ["The Mines", app => app.confirmDeleteSession({ dataset: { id: "session_1" } })]
+    ];
+    for (const [name, remove] of cases){
+        const { app, lists, select } = await openTheron(["world.js"]);
+        for (const fn of ["renderCharacters", "renderWorld", "renderSessions"]) app[fn] = async () => {};
+        assert.ok(lists.innerHTML.includes(name), name);
+        await remove(app);
+        assert.equal(lists.innerHTML.includes(name), false, name);
+        assert.equal(select.innerHTML.includes(name), false, name);
+    }
+});
+
+test("a note made from any of the New cards can be linked from a note that's open", async () => {
+    // Runs each page's real save code with the card itself faked.
+    const values = { name: "Strahd", tags: [] };
+    for (const create of ["addNewCharacterCard", "addNewWorldCard"]){
+        const { app, select } = await openTheron(["world.js"]);
+        for (const fn of ["renderCharacters", "renderWorld", "showWorldKind"]) app[fn] = async () => {};
+        let save;
+        app.addDraftCard = (...args) => { save = args.find(arg => typeof arg === "function"); };
+        app[create]();
+        await save(values, () => {});
+        assert.ok(select.innerHTML.includes("Strahd"), create);
+    }
+
+    const { app, select } = await openTheron();
+    app.renderSessions = async () => {};
+    const card = makeFakeElement();
+    card.remove = () => {};
+    app.attachDraftSessionCardListeners(card);
+    card.querySelector(".edit-title").value = "Castle Ravenloft";
+    await card.querySelector(".save-btn").handlers.click({ target: {}, preventDefault(){} });
+    assert.ok(select.innerHTML.includes("Castle Ravenloft"));
+});
+
+test("editing an open character keeps its location id and link right", async () => {
+    const { app, panel } = await openTheron();
+    vm.runInContext('characterLocations = [{ id: "world_5", kind: "location", campaignId: "campaign_1", name: "Waterdeep" }, { id: "world_6", kind: "location", campaignId: "campaign_1", name: "Neverwinter" }]', app);
+    const link = { innerHTML: "" };
+    const pane = { dataset: { sessionId: "char_1" }, querySelector: () => link };
+    const edit = (field, value) => { panel.handleFieldChange("char_1", field, value); app.updateLocationId(pane, field); };
+    const id = () => panel._getSessionData("char_1").locationId;
+
+    panel._sessions.char_1 = { ...panel._sessions.char_1, location: "Waterdeep" }; // from before ids existed
+    edit("notes", "hello");
+    assert.equal(id(), "world_5");
+    edit("location", "Neverwinter");
+    assert.equal(id(), "world_6");
+    edit("locationId", "world_gone"); // deleted, then made again under the same name
+    assert.equal(id(), "world_6");
+    assert.match(link.innerHTML, /open=world_6/);
+    edit("location", "On the road");
+    assert.equal(id(), "");
+    assert.equal(link.innerHTML, "");
+
+    // After a rename the text is old, but editing something else keeps the id.
+    edit("locationId", "world_6");
+    panel.handleFieldChange("char_1", "location", "Old Name");
+    edit("notes", "again");
+    assert.equal(id(), "world_6");
+});
+
+test("dashboard: a failed map load is tried again on the next search", async () => {
+    const app = loadApp(Infinity, ["dashboard.js"]);
+    const realLoad = app.loadItems;
+    app.loadItems = async () => { throw new Error("offline"); };
+    await assert.rejects(app.loadDashboardMaps());
+    app.loadItems = realLoad;
+    assert.equal((await app.loadDashboardMaps()).length, 0);
+});
+
+test("the link buttons add, remove and open the right note", async () => {
+    const { app, lists, select, panel, section, pane } = await openTheron();
+    panel.noteType.refreshList = async () => {};
+    const opened = [];
+    panel.open = id => opened.push(id);
+    app.attachLinkListeners({ querySelectorAll: () => [pane] });
+    const savedLinks = async () => {
+        await panel._flushSave("char_1");
+        return JSON.parse(app.data.get("char_1")).links;
+    };
+
+    // The list has one listener, which asks what was clicked.
+    const clickInList = (className, dataset, keys = {}) => {
+        let stayedOnPage = false;
+        lists.click({ target: { closest: selector => selector === className ? { dataset } : null },
+            preventDefault(){ stayedOnPage = true; }, ...keys });
+        return stayedOnPage;
+    };
+    clickInList(".remove-link-btn", { removeId: "char_2" });
+    assert.deepEqual(await savedLinks(), ["world_1", "session_1"]);
+    assert.equal(lists.innerHTML.includes("Mira"), false);
+
+    const addButton = section.querySelector(".add-link-btn");
+    select.value = "";
+    addButton.handlers.click(); // nothing chosen, so nothing happens
+    select.value = "char_2";
+    addButton.handlers.click();
+    assert.deepEqual(await savedLinks(), ["world_1", "session_1", "char_2"]);
+
+    // Characters open as a tab on this page. Other kinds, and Ctrl+click, follow the link.
+    panel.noteType.prefix = "char_";
+    assert.equal(clickInList(".note-link", { noteId: "char_2" }), true);
+    assert.equal(clickInList(".note-link", { noteId: "world_1" }), false);
+    assert.equal(clickInList(".note-link", { noteId: "char_2" }, { ctrlKey: true }), false);
+    assert.deepEqual(opened, ["char_2"]);
+});
+
+test("@ menu: typing on while a note is being created loses nothing", async () => {
+    const { app, box, type, press, getLinks } = await openMentionBox(false);
+    const realSave = app.saveItem;
+    let finishSaving;
+    app.saveItem = async (...args) => {
+        await new Promise(resolve => { finishSaving = resolve; }); // a slow connection
+        return realSave(...args);
+    };
+    type("Then @Strahd");
+    await press("ArrowDown");
+    await press("Enter");
+    type(" arrived");
+    finishSaving();
+    for (let i = 0; i < 20; i++) await null;
+    assert.equal(box.value, "Then @Strahd arrived");
+    assert.equal(getLinks().length, 1);
+});
+
+test("@ menu: a failed refresh after creating isn't reported as a failed save", async () => {
+    const { app, pane, type, press, getLinks } = await openMentionBox(false);
+    app.loadItems = async () => { throw new Error("offline"); };
+    type("@Strahd");
+    await press("ArrowDown");
+    await press("Enter");
+    assert.equal(getLinks().length, 1);
+    assert.match(pane.querySelector(".link-status").textContent, /^Created/);
+});
+
+// The dashboard after its real load code has run, with a working fake address bar.
+async function openDashboard(search){
+    const app = loadApp(Infinity, ["dashboard.js"]);
+    const elements = {};
+    const tagButtons = ["Ally", "loot"].map(tag => ({ dataset: { tag }, focus(){} }));
+    app.document = { getElementById: id => elements[id] ||= makeFakeElement(), querySelectorAll: () => tagButtons };
+    app.window.location.search = search;
+    app.history = { replaceState(state, title, url){ app.window.location.search = url.slice(url.indexOf("?")); } };
+    await app.saveItem("char_1", { id: "char_1", campaignId: "campaign_1", name: "Theron", tags: ["Ally"] });
+    await app.saveItem("char_2", { id: "char_2", campaignId: "campaign_1", name: "Mira", tags: ["loot"] });
+
+    let load;
+    app.window.addEventListener = (type, handler) => { load = handler; };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/dashboard.js"), "utf8")
+        .match(/window\.addEventListener\("load"[\s\S]*$/)[0], app);
+    await load();
+    const settle = async () => { for (let i = 0; i < 20; i++) await null; };
+    return {
+        elements,
+        getUrl: () => app.window.location.search,
+        getContent: () => elements["dashboard-content"].innerHTML,
+        clickTag: async tag => {
+            elements["dashboard-tags"].handlers.click({ target: { closest: () => tagButtons.find(b => b.dataset.tag === tag) } });
+            await settle();
+        },
+        typeSearch: async text => {
+            elements["dashboard-search"].value = text;
+            elements["dashboard-search"].handlers.input();
+            await settle();
+        },
+        failMaps: () => { app.loadItems = async () => { throw new Error("offline"); }; }
+    };
+}
+
+test("dashboard: tags turn on, switch and off, and everything stays in the URL", async () => {
+    const { getUrl, getContent, clickTag, typeSearch } = await openDashboard("?campaign=campaign_1");
+    assert.match(getContent(), /Latest session/);
+
+    await clickTag("Ally");
+    assert.equal(getUrl(), "?campaign=campaign_1&tag=Ally");
+    assert.ok(getContent().includes("Theron") && !getContent().includes("Mira"));
+    await clickTag("loot"); // switches
+    assert.equal(getUrl(), "?campaign=campaign_1&tag=loot");
+    await typeSearch("mira & co");
+    assert.equal(getUrl(), "?campaign=campaign_1&tag=loot&q=mira+%26+co");
+    await clickTag("loot"); // the active one turns off, the search stays
+    assert.equal(getUrl(), "?campaign=campaign_1&q=mira+%26+co");
+    await typeSearch("");
+    assert.equal(getUrl(), "?campaign=campaign_1");
+    assert.match(getContent(), /Latest session/);
+});
+
+test("dashboard: coming back to a search shows the same results", async () => {
+    const { elements, getContent } = await openDashboard("?campaign=campaign_1&q=theron");
+    assert.equal(elements["dashboard-search"].value, "theron");
+    assert.ok(getContent().includes("Theron") && !getContent().includes("Mira"));
+});
+
+test("dashboard: says so if results can't load", async () => {
+    const { getContent, typeSearch, failMaps } = await openDashboard("?campaign=campaign_1");
+    failMaps();
+    await typeSearch("theron");
+    assert.match(getContent(), /Couldn't load/);
+});
+
+test("@ menu: a note's own name doesn't offer to create a copy of it", async () => {
+    const { app, menu, type } = await openMentionBox(false); // the open session is called "S"
+    await app.refreshLinkableNotes();
+    type("@S");
+    assert.equal(menu.innerHTML.includes("Create"), false);
+    type("tr");
+    assert.equal(menu.innerHTML.includes("Create"), true);
 });

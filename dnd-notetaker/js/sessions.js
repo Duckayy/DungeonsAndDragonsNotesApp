@@ -56,7 +56,6 @@ async function renderSessions(){
 function buildSessionCardHTML(session, isNew){
     const summaryText = session.summary || "No summary written yet.";
     const tags = Array.isArray(session.tags) ? session.tags : [];
-    const tagsHTML = tags.map(tag => `<span class="tag-pill">${escapeHtml(tag)}</span>`).join("");
     const cardClasses = "session-card" + (isNew ? " editing new-card" : "");
 
     // Saved cards get a hover delete button + inline confirm; drafts don't
@@ -75,7 +74,7 @@ function buildSessionCardHTML(session, isNew){
             <h2 class="field-title">${escapeHtml(session.title)}</h2>
             <p class="field-date">${escapeHtml(session.date || "")}</p>
             <p class="summary-full">${escapeHtml(summaryText)}</p>
-            <div class="tag-list">${tagsHTML}</div>
+            ${buildTagListHTML(tags)}
 
             <div class="edit-fields">
                 <label>Title</label>
@@ -142,6 +141,7 @@ async function confirmDeleteSession(card){
     await deleteItem(sessionId);
     await SessionPanel.closeTab(sessionId);
     await renderSessions();
+    await updateOpenLinks();
 }
 
 // Disables session creation when no campaign is selected (nothing to attach the session to).
@@ -188,6 +188,7 @@ function attachDraftSessionCardListeners(card){
         await saveItem(session.id, session);
         card.remove(); // it's saved now, so renderSessions() shouldn't keep the draft
         await renderSessions();
+        await updateOpenLinks();
     });
 
     card.querySelector(".cancel-btn").addEventListener("click", () => {
