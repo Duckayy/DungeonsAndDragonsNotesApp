@@ -1,4 +1,15 @@
-function renderSessions(){
+// Newest first. Sessions without a date use the day they were created.
+// Two sessions on the same day fall back to whichever was created later.
+function compareSessionsNewestFirst(a, b){
+    const dateA = a.date || toDateString(a.createdAt || 0);
+    const dateB = b.date || toDateString(b.createdAt || 0);
+    if (dateA !== dateB) return dateA < dateB ? 1 : -1; // "YYYY-MM-DD" sorts correctly as text
+    return (b.createdAt || 0) - (a.createdAt || 0);
+}
+
+let latestSessionRender = 0;
+
+async function renderSessions(){
     const container = document.getElementById("session-list");
     const campaignId = getCampaignIdFromUrl();
 
@@ -10,19 +21,32 @@ function renderSessions(){
 
     setNewSessionControlsEnabled(true);
 
-    const sessionKeys = listItems("session_")
-        .filter(key => loadItem(key).campaignId === campaignId);
+    // Loading takes time, so two redraws can overlap. Only the newest one is
+    // allowed to touch the page, otherwise old data could overwrite new.
+    const renderId = ++latestSessionRender;
+    const sessions = (await loadItems("session_"))
+        .filter(session => session.campaignId === campaignId)
+        .sort(compareSessionsNewestFirst);
+    if (renderId !== latestSessionRender) return;
 
-    if (!sessionKeys || sessionKeys.length === 0){
+    // The side panel's autosave redraws this list. If a new session is still
+    // being filled in, hold on to that card (and the cursor) so it isn't lost.
+    const draftCard = container.querySelector(".session-card.new-card");
+    const focusedField = draftCard && draftCard.contains(document.activeElement)
+        ? document.activeElement : null;
+
+    if (sessions.length === 0 && !draftCard){
         container.innerHTML = "<p>No sessions yet for this campaign - create one!</p>";
         return;
     }
 
     container.innerHTML = "";
-    sessionKeys.forEach(key => {
-        const session = loadItem(key);
+    sessions.forEach(session => {
         container.insertAdjacentHTML("beforeend", buildSessionCardHTML(session, false));
     });
+
+    if (draftCard) container.prepend(draftCard);
+    if (focusedField) focusedField.focus();
 
     attachSessionCardListeners(container);
 }
@@ -31,6 +55,8 @@ function renderSessions(){
 // "create by filling in a blank card" flow.
 function buildSessionCardHTML(session, isNew){
     const summaryText = session.summary || "No summary written yet.";
+    const tags = Array.isArray(session.tags) ? session.tags : [];
+    const tagsHTML = tags.map(tag => `<span class="tag-pill">${escapeHtml(tag)}</span>`).join("");
     const cardClasses = "session-card" + (isNew ? " editing new-card" : "");
 
     // Saved cards get a hover delete button + inline confirm; drafts don't
@@ -49,12 +75,17 @@ function buildSessionCardHTML(session, isNew){
             <h2 class="field-title">${escapeHtml(session.title)}</h2>
             <p class="field-date">${escapeHtml(session.date || "")}</p>
             <p class="summary-full">${escapeHtml(summaryText)}</p>
+            <div class="tag-list">${tagsHTML}</div>
 
             <div class="edit-fields">
                 <label>Title</label>
                 <input type="text" class="edit-title" value="${escapeHtml(session.title)}">
                 <label>Date</label>
                 <input type="date" class="edit-date" value="${escapeHtml(session.date || "")}">
+                <label>In-Game Date</label>
+                <input type="text" class="edit-ingamedate" value="${escapeHtml(session.inGameDate || "")}">
+                <label>Tags (comma-separated)</label>
+                <input type="text" class="edit-tags" value="${escapeHtml(tags.join(", "))}">
                 <label>Summary</label>
                 <textarea class="edit-summary">${escapeHtml(session.summary || "")}</textarea>
                 <div class="edit-actions">
@@ -105,12 +136,12 @@ function startDeleteConfirm(card, container){
     card.classList.add("confirming-delete");
 }
 
-function confirmDeleteSession(card){
+async function confirmDeleteSession(card){
     const sessionId = card.dataset.id;
 
-    deleteItem(sessionId);
-    SessionPanel.closeTab(sessionId);
-    renderSessions();
+    await deleteItem(sessionId);
+    await SessionPanel.closeTab(sessionId);
+    await renderSessions();
 }
 
 // Disables session creation when no campaign is selected (nothing to attach the session to).
@@ -137,21 +168,26 @@ function addNewSessionCard(){
 }
 
 function attachDraftSessionCardListeners(card){
-    card.querySelector(".save-btn").addEventListener("click", () => {
+    const saveBtn = card.querySelector(".save-btn");
+    saveBtn.addEventListener("click", async () => {
         const campaignId = getCampaignIdFromUrl();
         if (!campaignId) return; // button is hidden without a campaign, but guard anyway
+        saveBtn.disabled = true; // a second click while saving would create a duplicate
 
         const session = {
             id: "session_" + Date.now(),
             campaignId: campaignId,
             title: card.querySelector(".edit-title").value.trim() || "Untitled Session",
             date: card.querySelector(".edit-date").value,
+            inGameDate: card.querySelector(".edit-ingamedate").value.trim(),
+            tags: parseTags(card.querySelector(".edit-tags").value),
             summary: card.querySelector(".edit-summary").value.trim() || "No summary written yet.",
             createdAt: Date.now()
         };
 
-        saveItem(session.id, session);
-        renderSessions();
+        await saveItem(session.id, session);
+        card.remove(); // it's saved now, so renderSessions() shouldn't keep the draft
+        await renderSessions();
     });
 
     card.querySelector(".cancel-btn").addEventListener("click", () => {
@@ -162,10 +198,10 @@ function attachDraftSessionCardListeners(card){
     });
 }
 
-window.onload = function() {
+window.onload = async function() {
     if (document.getElementById("session-list")) {
-        migrateSessionsToDefaultCampaign();
-        renderSessions();
+        await migrateSessionsToDefaultCampaign();
+        await renderSessions();
     }
 
     const createBtn = document.getElementById("new-session-btn");

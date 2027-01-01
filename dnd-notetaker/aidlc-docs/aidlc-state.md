@@ -72,8 +72,12 @@
 - [x] Requirements Analysis (`aidlc-docs/inception/requirements/project-roadmap-requirements.md`, Minimal depth) — pending user approval
 - [x] User Stories (`aidlc-docs/inception/user-stories/personas.md`, `stories.md`) — approved (revised 4x: personal notes added, revocation semantics, per-page opt-in visibility)
 - [x] Workflow Planning (`aidlc-docs/inception/plans/execution-plan.md`) — generated, pending user approval. Roadmap: Phase 0a-e (Supabase/auth/storage migration/revisions/personal-notes+visibility/data migration) → Phase 3 (Characters) → Phase 4 (World) → Phase 5 (Polish).
+- [x] Full App Feature Plan (`aidlc-docs/inception/plans/full-app-feature-plan.md`) — approved 2026-12-30.
 - [x] Application Design (`aidlc-docs/inception/application-design/`) — generated, pending user approval. New components: `supabaseClient.js`, `auth.js`, `visibilityToggle.js`, `revisionHistory.js`, `campaignInvites.js`; RLS policies documented as their own component; `storage.js`'s 4-function public API stays unchanged.
 - [x] Units Generation (`aidlc-docs/inception/application-design/unit-of-work*.md`) — approved. 8 units confirmed, code stays flat in `js/`, all 13 Phase 0 stories mapped 1:1 to units.
+
+## 🟢 CONSTRUCTION PHASE (unit: R — Readiness)
+- [x] Code Generation (`aidlc-docs/construction/r-readiness/code/summary.md`) — built and tested, pending user review
 
 ## 🟢 CONSTRUCTION PHASE (unit: 0a — Supabase Setup & Auth)
 - [x] Functional Design — approved (`aidlc-docs/construction/0a-supabase-auth/functional-design/`)
@@ -82,7 +86,17 @@
 - [x] Infrastructure Design — generated, pending approval (`aidlc-docs/construction/0a-supabase-auth/infrastructure-design/`). Cloudflare Pages (free tier, single env) + Supabase (US West, single project, free tier) + free-tier error tracking.
 - [ ] NFR Design — EXECUTE (follows NFR Requirements)
 - [ ] Infrastructure Design — EXECUTE (real cloud infra now exists: Supabase project setup/config)
-- [ ] Code Generation — EXECUTE (ALWAYS)
+- [ ] Code Generation — framework built and switched off (blank `js/config.js`). Remaining: real project keys (`supabase/SETUP.md`), Decision 1 (MFA), error tracker, live check. Keep it off for real notes until 0b and 0e are done.
 - [ ] Build and Test — EXECUTE (ALWAYS)
 - [ ] Application Design — SKIPPED for now (no new components being architected until a phase is picked to build)
 - [ ] Units Generation — deferred until a specific phase is chosen to implement
+
+## 🟢 CONSTRUCTION PHASE (unit: 3 — Characters)
+- [x] Functional Design (`aidlc-docs/construction/3-characters/functional-design/`)
+- [ ] NFR Requirements, NFR Design, Infrastructure Design — SKIPPED (nothing new)
+- [x] Code Generation (`aidlc-docs/construction/3-characters/code/summary.md`) — built and tested, pending user review
+
+## 🟢 CONSTRUCTION PHASE (unit: 4a — World Entries)
+- [x] Functional Design (`aidlc-docs/construction/4a-world/functional-design/`)
+- [ ] NFR Requirements, NFR Design, Infrastructure Design — SKIPPED (nothing new)
+- [x] Code Generation (`aidlc-docs/construction/4a-world/code/summary.md`) — built and tested, pending user review

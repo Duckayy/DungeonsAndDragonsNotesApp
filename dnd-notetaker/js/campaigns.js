@@ -1,19 +1,26 @@
+let latestCampaignRender = 0;
+
 // Renders campaign cards into the given container id.
-function renderCampaigns(containerId){
+async function renderCampaigns(containerId){
     const container = document.getElementById(containerId);
     if (!container) return;
 
-    const campaignKeys = listItems("campaign_");
+    // Loading takes time, so two redraws can overlap. Only the newest one is
+    // allowed to touch the page, otherwise old data could overwrite new.
+    const renderId = ++latestCampaignRender;
+    const campaigns = await loadItems("campaign_");
+    const sessions = await loadItems("session_");
+    if (renderId !== latestCampaignRender) return;
 
-    if (!campaignKeys || campaignKeys.length === 0){
+    if (campaigns.length === 0){
         container.innerHTML = "<p>No campaigns yet - create one!</p>";
         return;
     }
 
     container.innerHTML = "";
-    campaignKeys.forEach(key => {
-        const campaign = loadItem(key);
-        container.insertAdjacentHTML("beforeend", buildCampaignCardHTML(campaign, false));
+    campaigns.forEach(campaign => {
+        const sessionCount = sessions.filter(session => session.campaignId === campaign.id).length;
+        container.insertAdjacentHTML("beforeend", buildCampaignCardHTML(campaign, false, sessionCount));
     });
 
     attachCampaignCardListeners(container);
@@ -21,9 +28,7 @@ function renderCampaigns(containerId){
 
 // isNew renders the card already in edit mode with no Delete button, for the
 // "create by filling in a blank card" flow.
-function buildCampaignCardHTML(campaign, isNew){
-    const sessionCount = isNew ? 0 : listItems("session_")
-        .filter(sk => loadItem(sk).campaignId === campaign.id).length;
+function buildCampaignCardHTML(campaign, isNew, sessionCount){
     const cardClasses = "campaign-card" + (isNew ? " editing new-card" : "");
 
     return `
@@ -85,25 +90,25 @@ function attachCampaignCardListeners(container){
     });
 }
 
-function saveEditedCampaign(card){
+async function saveEditedCampaign(card){
     const campaignId = card.dataset.id;
-    const campaign = loadItem(campaignId);
+    const campaign = await loadItem(campaignId);
 
     campaign.name = card.querySelector(".edit-name").value.trim() || "Untitled Campaign";
     campaign.description = card.querySelector(".edit-description").value.trim();
 
-    saveItem(campaignId, campaign);
-    renderCampaigns("campaign-list");
+    await saveItem(campaignId, campaign);
+    await renderCampaigns("campaign-list");
 }
 
-function deleteCampaign(card){
+async function deleteCampaign(card){
     const campaignId = card.dataset.id;
-    const campaign = loadItem(campaignId);
+    const campaign = await loadItem(campaignId);
 
     if (!window.confirm(`Delete "${campaign.name}"? Its sessions and characters will be kept but orphaned.`)) return;
 
-    deleteItem(campaignId);
-    renderCampaigns("campaign-list");
+    await deleteItem(campaignId);
+    await renderCampaigns("campaign-list");
 }
 
 // "+ Create New Campaign" - inserts a blank card already in edit mode.
@@ -115,7 +120,7 @@ function addNewCampaignCard(){
         container.innerHTML = "";
     }
 
-    const draftHTML = buildCampaignCardHTML({ id: "", name: "", description: "" }, true);
+    const draftHTML = buildCampaignCardHTML({ id: "", name: "", description: "" }, true, 0);
     container.insertAdjacentHTML("afterbegin", draftHTML);
 
     const draftCard = container.querySelector(".campaign-card.new-card");
@@ -124,7 +129,9 @@ function addNewCampaignCard(){
 }
 
 function attachDraftCampaignCardListeners(card){
-    card.querySelector(".save-btn").addEventListener("click", () => {
+    const saveBtn = card.querySelector(".save-btn");
+    saveBtn.addEventListener("click", async () => {
+        saveBtn.disabled = true; // a second click while saving would create a duplicate
         const campaign = {
             id: "campaign_" + Date.now(),
             name: card.querySelector(".edit-name").value.trim() || "Untitled Campaign",
@@ -132,8 +139,8 @@ function attachDraftCampaignCardListeners(card){
             createdAt: Date.now()
         };
 
-        saveItem(campaign.id, campaign);
-        renderCampaigns("campaign-list");
+        await saveItem(campaign.id, campaign);
+        await renderCampaigns("campaign-list");
     });
 
     card.querySelector(".cancel-btn").addEventListener("click", () => {
@@ -146,11 +153,11 @@ function attachDraftCampaignCardListeners(card){
 
 // Uses addEventListener (not window.onload) so this coexists with other
 // scripts' onload handlers on pages that include more than one.
-window.addEventListener("load", function(){
-    migrateSessionsToDefaultCampaign();
+window.addEventListener("load", async function(){
+    await migrateSessionsToDefaultCampaign();
 
     if (document.getElementById("campaign-list")){
-        renderCampaigns("campaign-list");
+        await renderCampaigns("campaign-list");
     }
 
     const createBtn = document.getElementById("new-campaign-btn");
