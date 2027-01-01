@@ -93,6 +93,8 @@ test("bad files are rejected", () => {
         wrap({ world_1: { id: "world_1" } }),
         wrap({ char_1: { id: "char_1", links: ["\"><img>"] } }),
         wrap({ char_1: { id: "char_1", links: "session_1" } }),
+        wrap({ char_1: { id: "char_1", links: ["map_1"] } }),
+        wrap({ char_1: { id: "char_1", locationId: "char_2" } }),
         wrap({ char_1: { id: "char_1", locationId: "javascript:1" } }),
         wrap({ char_1: { id: "char_1", updatedAt: "today" } }),
         wrap({ map_1: { id: "map_1", name: "No picture" } }),
@@ -534,6 +536,8 @@ test("@ suggestions: best match first, and Enter never creates by surprise", () 
     assert.deepEqual(ask("Strahd"), ["+character Strahd,+location Strahd", -1]);
     assert.deepEqual(ask(""), ["Old Theron,Theron Ashvale,Mira", -1]);
     assert.deepEqual(ask("Mira went home"), ["", -1]);          // finished mention
+    assert.deepEqual(ask("Mira, then"), ["", -1]);
+    assert.deepEqual(ask("Miranda"), ["+character Miranda,+location Miranda", -1]); // only starts like one
     assert.deepEqual(ask("who knows what this is"), ["", -1]);  // a sentence, not a name
 });
 
@@ -735,4 +739,103 @@ test("dashboard draws the overview, tag results and search results for this camp
     assert.ok(found.includes("(2)") && found.includes("Newest") && found.includes("Dragon Lair") && !found.includes("Elsewhere"));
     assert.match(await draw("&q=nothinghere"), /Nothing matches/);
     assert.equal((await draw("&tag=%3Cimg%3E")).includes("<img"), false);
+});
+
+// The app with Theron (linked to Mira) open in the side panel.
+async function openTheron(extraFiles = []){
+    const app = loadApp(Infinity, extraFiles);
+    const lists = { innerHTML: "" };
+    const select = { value: "", innerHTML: "", selectedIndex: 0 };
+    const section = { querySelector: selector => selector === ".link-select" ? select : lists };
+    const pane = { dataset: { sessionId: "char_1" }, querySelector: () => section };
+    app.document = {
+        getElementById: () => makeFakeElement(), querySelector: () => null,
+        querySelectorAll: selector => selector === ".pane-content" ? [pane] : []
+    };
+    app.setTimeout = () => 1;
+    app.clearTimeout = () => {};
+    const theron = { id: "char_1", campaignId: "campaign_1", name: "Theron", links: ["char_2", "world_1", "session_1"] };
+    await app.saveItem("char_1", theron);
+    await app.saveItem("char_2", { id: "char_2", campaignId: "campaign_1", name: "Mira" });
+    await app.saveItem("world_1", { id: "world_1", campaignId: "campaign_1", kind: "lore", name: "Old Lore" });
+    await app.saveItem("session_1", { id: "session_1", campaignId: "campaign_1", title: "The Mines" });
+    const panel = vm.runInContext("SessionPanel", app);
+    panel._sessions.char_1 = theron;
+    // The full panel redraw isn't faked, only the part that lists links.
+    panel.render = () => app.redrawLinkSections();
+    await app.updateOpenLinks();
+    return { app, lists, select, panel };
+}
+
+test("deleting any note takes it out of the links of a note that's open", async () => {
+    const cases = [
+        ["Mira", app => app.deleteCharacter("char_2")],
+        ["Old Lore", app => app.deleteWorldEntry("world_1")],
+        ["The Mines", app => app.confirmDeleteSession({ dataset: { id: "session_1" } })]
+    ];
+    for (const [name, remove] of cases){
+        const { app, lists, select } = await openTheron(["world.js"]);
+        for (const fn of ["renderCharacters", "renderWorld", "renderSessions"]) app[fn] = async () => {};
+        assert.ok(lists.innerHTML.includes(name), name);
+        await remove(app);
+        assert.equal(lists.innerHTML.includes(name), false, name);
+        assert.equal(select.innerHTML.includes(name), false, name);
+    }
+});
+
+test("a note made from any of the New cards can be linked from a note that's open", async () => {
+    // Runs each page's real save code with the card itself faked.
+    const values = { name: "Strahd", tags: [] };
+    for (const create of ["addNewCharacterCard", "addNewWorldCard"]){
+        const { app, select } = await openTheron(["world.js"]);
+        for (const fn of ["renderCharacters", "renderWorld", "showWorldKind"]) app[fn] = async () => {};
+        let save;
+        app.addDraftCard = (...args) => { save = args.find(arg => typeof arg === "function"); };
+        app[create]();
+        await save(values, () => {});
+        assert.ok(select.innerHTML.includes("Strahd"), create);
+    }
+
+    const { app, select } = await openTheron();
+    app.renderSessions = async () => {};
+    const card = makeFakeElement();
+    card.remove = () => {};
+    app.attachDraftSessionCardListeners(card);
+    card.querySelector(".edit-title").value = "Castle Ravenloft";
+    await card.querySelector(".save-btn").handlers.click({ target: {}, preventDefault(){} });
+    assert.ok(select.innerHTML.includes("Castle Ravenloft"));
+});
+
+test("editing an open character keeps its location id and link right", async () => {
+    const { app, panel } = await openTheron();
+    vm.runInContext('characterLocations = [{ id: "world_5", kind: "location", campaignId: "campaign_1", name: "Waterdeep" }, { id: "world_6", kind: "location", campaignId: "campaign_1", name: "Neverwinter" }]', app);
+    const link = { innerHTML: "" };
+    const pane = { dataset: { sessionId: "char_1" }, querySelector: () => link };
+    const edit = (field, value) => { panel.handleFieldChange("char_1", field, value); app.updateLocationId(pane, field); };
+    const id = () => panel._getSessionData("char_1").locationId;
+
+    panel._sessions.char_1 = { ...panel._sessions.char_1, location: "Waterdeep" }; // from before ids existed
+    edit("notes", "hello");
+    assert.equal(id(), "world_5");
+    edit("location", "Neverwinter");
+    assert.equal(id(), "world_6");
+    assert.match(link.innerHTML, /open=world_6/);
+    edit("location", "On the road");
+    assert.equal(id(), "");
+    assert.equal(link.innerHTML, "");
+
+    // After a rename the text is old, but editing something else keeps the id.
+    edit("locationId", "world_6");
+    panel.handleFieldChange("char_1", "location", "Old Name");
+    edit("notes", "again");
+    assert.equal(id(), "world_6");
+});
+
+test("dashboard: a failed map load is tried again on the next search", async () => {
+    const app = loadApp(Infinity, ["dashboard.js"]);
+    const realLoad = app.loadItems;
+    app.loadItems = async () => { throw new Error("offline"); };
+    await assert.rejects(app.loadDashboardMaps());
+    app.loadItems = realLoad;
+    assert.equal((await app.loadDashboardMaps()).length, 0);
 });

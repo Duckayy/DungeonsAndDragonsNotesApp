@@ -654,3 +654,11 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit 5a, Functional Design and Code Generation.
 
 ---
+
+## Unit 5a (Links and Search) - First review
+**Timestamp**: 2027-01-01T05:49:13Z
+**User Input**: None. This follows the standing instruction to use pr-reviewer on every PR.
+**AI Response**: Verdict NOT ACCEPTABLE. Open notes kept out-of-date links after another note was created or deleted. Fixed that and the five smaller findings, added 4 tests, and sent it back for review.
+**Context**: CONSTRUCTION - Unit 5a, review.
+
+---

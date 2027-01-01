@@ -262,8 +262,7 @@ const SessionPanel = {
         this._sessions[sessionId] = toSave;
         await this.noteType.refreshList(); // list card reflects the edit; panel DOM is untouched
         this._updateTabLabel(sessionId, toSave[nameField]); // keep the tab bar's title in sync without a full render()
-        await refreshLinkableNotes();
-        redrawLinkSections(); // other open notes may mention this one
+        await updateOpenLinks(); // other open notes may mention this one
     },
 
     _updateTabLabel(sessionId, title){

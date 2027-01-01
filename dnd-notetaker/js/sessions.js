@@ -141,6 +141,7 @@ async function confirmDeleteSession(card){
     await deleteItem(sessionId);
     await SessionPanel.closeTab(sessionId);
     await renderSessions();
+    await updateOpenLinks();
 }
 
 // Disables session creation when no campaign is selected (nothing to attach the session to).
@@ -187,6 +188,7 @@ function attachDraftSessionCardListeners(card){
         await saveItem(session.id, session);
         card.remove(); // it's saved now, so renderSessions() shouldn't keep the draft
         await renderSessions();
+        await updateOpenLinks();
     });
 
     card.querySelector(".cancel-btn").addEventListener("click", () => {

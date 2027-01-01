@@ -136,7 +136,12 @@ async function drawDashboard(){
 function loadDashboardMaps(){
     const campaignId = getCampaignIdFromUrl();
     // Saving the promise means typing quickly still only loads them once.
-    mapsPromise ||= loadItems("map_").then(maps => maps.filter(map => map.campaignId === campaignId));
+    mapsPromise ||= loadItems("map_")
+        .then(maps => maps.filter(map => map.campaignId === campaignId))
+        .catch(error => {
+            mapsPromise = null; // don't keep a failure, so the next search tries again
+            throw error;
+        });
     return mapsPromise;
 }
 

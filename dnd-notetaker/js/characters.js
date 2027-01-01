@@ -26,6 +26,12 @@ function buildCharacterLocationHTML(character){
     return `<p class="field-location">Location: <a href="${escapeHtml(getNoteUrl(location))}">${escapeHtml(location.name)}</a></p>`;
 }
 
+// The same link for the side panel. Plain text is already in the Location box
+// there, so it isn't repeated.
+function buildOpenLocationHTML(character){
+    return getCharacterLocation(character, characterLocations) ? buildCharacterLocationHTML(character) : "";
+}
+
 // True if the character passes all three filters. A blank filter lets everyone
 // through. Every search word has to appear somewhere, in any field, so
 // "ranger silverymoon" finds a ranger who lives in Silverymoon.
@@ -134,6 +140,7 @@ async function deleteCharacter(characterId){
     await deleteItem(characterId);
     await SessionPanel.closeTab(characterId); // does nothing if it isn't open
     await renderCharacters();
+    await updateOpenLinks();
 }
 
 // ---- Character fields, shared by the new card and the side panel ----
@@ -174,6 +181,7 @@ function addNewCharacterCard(){
             removeDraft(); // it's saved now, so the redraw shouldn't keep it
             clearCharacterFilters(); // otherwise a filter could hide the new character
             await renderCharacters();
+            await updateOpenLinks();
         },
         drawCharacterList
     );
@@ -183,6 +191,22 @@ function addNewCharacterCard(){
 function findLocationId(text){
     const location = findLocationByName(text, characterLocations);
     return location ? location.id : "";
+}
+
+// Runs after any edit to an open character. Editing the Location box always
+// looks the location up again. Other edits only fill in an id that's missing,
+// for characters made before ids existed.
+function updateLocationId(pane, editedField){
+    const characterId = pane.dataset.sessionId;
+    const character = SessionPanel._getSessionData(characterId);
+    if (!character) return;
+
+    const locationId = findLocationId(character.location);
+    if (editedField === "location" || (!character.locationId && locationId)){
+        SessionPanel.handleFieldChange(characterId, "locationId", locationId);
+        pane.querySelector(".open-location").innerHTML =
+            buildOpenLocationHTML(SessionPanel._getSessionData(characterId));
+    }
 }
 
 // ---- Portraits ----
@@ -244,7 +268,7 @@ SessionPanel.noteType = {
         <button type="button" class="portrait-remove-btn">Remove portrait</button>` : ""}
         <label>Portrait <input type="file" class="portrait-input" accept="image/*"></label>
         <p class="portrait-status" role="status"></p>
-        ${getCharacterLocation(character, characterLocations) ? buildCharacterLocationHTML(character) : ""}
+        <div class="open-location">${buildOpenLocationHTML(character)}</div>
         ${buildCharacterFieldsHTML(character)}`;
     },
 
@@ -261,13 +285,10 @@ SessionPanel.noteType = {
                 }
             });
         });
-        // The panel already saves the text of this box. This also saves which
+        // The panel already saves the Location box's text. This also saves which
         // location it means, so renaming the location later doesn't break it.
-        container.querySelectorAll("[data-field='location']").forEach(input => {
-            const characterId = input.closest(".pane-content").dataset.sessionId;
-            input.addEventListener("input", () => {
-                SessionPanel.handleFieldChange(characterId, "locationId", findLocationId(input.value));
-            });
+        container.querySelectorAll(".pane-content").forEach(pane => {
+            pane.addEventListener("input", (event) => updateLocationId(pane, event.target.dataset.field));
         });
         container.querySelectorAll(".portrait-remove-btn").forEach(button => {
             const characterId = button.closest(".pane-content").dataset.sessionId;

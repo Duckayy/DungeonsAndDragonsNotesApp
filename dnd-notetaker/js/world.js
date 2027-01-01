@@ -189,6 +189,7 @@ async function deleteWorldEntry(entryId){
     await deleteItem(entryId);
     await SessionPanel.closeTab(entryId); // does nothing if it isn't open
     await renderWorld();
+    await refreshLinkableNotes(); // the redraw below uses these for its links
     SessionPanel.render(); // an open location may have listed the deleted one
 }
 
@@ -255,6 +256,7 @@ function addNewWorldCard(){
             document.getElementById("world-search").value = "";
             await renderWorld();
             showWorldKind(kind); // the user may have switched tabs while typing
+            await refreshLinkableNotes(); // the redraw below uses these for its links
             SessionPanel.render(); // so open locations can pick the new one as a parent
         },
         drawWorld

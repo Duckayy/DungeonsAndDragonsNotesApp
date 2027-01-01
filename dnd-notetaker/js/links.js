@@ -131,6 +131,13 @@ function redrawLinkSections(){
     });
 }
 
+// Call this after any note is created, saved or deleted, so notes that are
+// already open show the change.
+async function updateOpenLinks(){
+    await refreshLinkableNotes();
+    redrawLinkSections();
+}
+
 // Goes through the panel's normal autosave, like any other field.
 function setLinks(noteId, links){
     SessionPanel.handleFieldChange(noteId, "links", links);
@@ -197,8 +204,12 @@ function getMentionChoices(query, notes){
         .slice(0, MAX_MENTION_CHOICES)
         .map(note => ({ note }));
 
-    // "@Theron went to" - that mention is finished, so don't offer to create it.
-    const isFinished = notes.some(note => typed.startsWith(getNoteName(note).toLowerCase() + " "));
+    // "@Theron went to" or "@Theron, then" - that mention is finished, so don't
+    // offer to create it. A letter, number or hyphen means the name goes on.
+    const isFinished = notes.some(note => {
+        const noteName = getNoteName(note).toLowerCase();
+        return typed.startsWith(noteName) && /^[^\p{L}\p{N}-]/u.test(typed.slice(noteName.length));
+    });
     const name = query.trim();
     const alreadyExists = notes.some(note => getNoteName(note).toLowerCase() === name.toLowerCase());
     // Long text is a sentence, not a name.
@@ -313,7 +324,7 @@ async function createMentionedNote(kind, name){
         : { id: "world_" + Date.now(), kind: "location", type: "other", parentId: "", ...shared };
 
     await saveItem(note.id, note);
-    await refreshLinkableNotes();
+    await updateOpenLinks();
     await SessionPanel.noteType.refreshList(); // show it if this page lists that kind
     return note;
 }
