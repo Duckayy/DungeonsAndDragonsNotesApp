@@ -4,7 +4,6 @@
 // Rules MR1-MR10: aidlc-docs/construction/4b-maps/functional-design/
 
 const MAP_MAX_SIDE = 2000;           // pixels
-const MAP_MAX_IMAGE_LENGTH = 1000000; // characters of image text, about 1 MB
 const PIN_SAVE_ERROR = "Couldn't save the pin. Your browser's storage may be full.";
 
 let campaignMaps = [];

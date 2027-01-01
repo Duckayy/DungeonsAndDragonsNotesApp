@@ -92,6 +92,7 @@ test("bad files are rejected", () => {
         wrap({ world_1: { id: "world_1" } }),
         wrap({ map_1: { id: "map_1", name: "No picture" } }),
         wrap({ map_1: { id: "map_1", image: "https://example.com/a.jpg", width: 1, height: 1 } }),
+        wrap({ map_1: { id: "map_1", image: "data:image/jpeg;base64," + "A".repeat(1000000), width: 1, height: 1 } }),
         wrap({ pin_1: { id: "pin_1", mapId: "map_1", x: 2, y: 0 } }),
         wrap({ pin_1: { id: "pin_1", x: 0, y: 0 } }),
         wrap({ world_1: { id: "world_1", kind: "location", type: "PC" } }),
@@ -375,4 +376,119 @@ test("every field of a map and a pin survives the trip to a database row", () =>
         const back = app.fromCloudRow(note.id, app.toCloudRow(note.id, note));
         assert.deepEqual(JSON.parse(JSON.stringify(back)), note);
     });
+});
+
+// Fills in and submits the "Add a Map" form.
+async function submitNewMap({ app, elements }, name){
+    const saveBtn = makeFakeElement();
+    const form = { querySelector: () => saveBtn, reset(){ this.wasReset = true; } };
+    elements["new-map-name"] = { value: name };
+    elements["new-map-file"] = { files: ["a picture"] };
+    await app.addMap({ target: form, preventDefault(){} });
+    return { saveBtn, form, status: elements["map-status"].textContent };
+}
+
+const findAddedMap = app => [...app.data.entries()]
+    .filter(([key]) => key.startsWith("map_") && !["map_1", "map_2"].includes(key))
+    .map(([, text]) => JSON.parse(text));
+
+test("adding a map saves its picture and size in this campaign", async () => {
+    for (const [typed, expected] of [["  Coast ", "Coast"], ["   ", "Unnamed Map"]]){
+        const page = await openMapsPage();
+        page.app.shrinkMapImage = async () => ({ image: "data:image/jpeg;base64,BB==", width: 30, height: 20 });
+        const { saveBtn, form } = await submitNewMap(page, typed);
+
+        const [map, ...others] = findAddedMap(page.app);
+        assert.equal(others.length, 0);
+        assert.deepEqual([map.name, map.campaignId, map.image, map.width, map.height],
+            [expected, "campaign_1", "data:image/jpeg;base64,BB==", 30, 20]);
+        assert.equal(form.wasReset, true);
+        assert.equal(saveBtn.disabled, false);
+    }
+});
+
+test("a bad picture or full storage adds nothing and lets the user retry", async () => {
+    const badPicture = await openMapsPage();
+    badPicture.app.shrinkMapImage = async () => { throw new Error("not a picture"); };
+    const fullStorage = await openMapsPage();
+    fullStorage.app.shrinkMapImage = async () => ({ image: "data:image/jpeg;base64,BB==", width: 1, height: 1 });
+    fullStorage.app.saveItem = async () => { throw new Error("full"); };
+
+    for (const [page, message] of [[badPicture, /isn't a picture/], [fullStorage, /Couldn't save the map/]]){
+        const { saveBtn, form, status } = await submitNewMap(page, "Coast");
+        assert.match(status, message);
+        assert.equal(findAddedMap(page.app).length, 0);
+        assert.equal(saveBtn.disabled, false);
+        assert.equal(form.wasReset, undefined); // the typed name is still there
+    }
+});
+
+test("map pictures shrink until they fit, keeping their shape", async () => {
+    const app = loadApp(Infinity, ["maps.js"]);
+    const limit = vm.runInContext("MAP_MAX_IMAGE_LENGTH", app);
+    // A fake canvas whose picture text grows with its size and quality.
+    // bytesPerPixel stands for how detailed the picture is.
+    let bytesPerPixel;
+    app.document = { createElement: () => ({
+        getContext: () => ({ fillRect(){}, drawImage(){} }),
+        toDataURL(type, quality){ return "x".repeat(Math.ceil(this.width * this.height * quality * bytesPerPixel)); }
+    }) };
+
+    for (const [width, height, detail] of [[300, 200, 0.1], [4000, 3000, 0.1], [4000, 3000, 0.45], [6000, 1000, 5]]){
+        bytesPerPixel = detail;
+        app.createImageBitmap = async () => ({ width, height });
+        const result = await app.shrinkMapImage("file");
+        assert.ok(result.image.length <= limit);
+        assert.ok(result.width <= Math.min(width, 2000));
+        assert.ok(Math.abs(result.width / result.height - width / height) < 0.05);
+    }
+
+    // A small, simple picture keeps its full size and the best quality.
+    bytesPerPixel = 0.1;
+    app.createImageBitmap = async () => ({ width: 300, height: 200 });
+    const small = await app.shrinkMapImage("file");
+    assert.deepEqual([small.width, small.height, small.image.length], [300, 200, 5100]);
+});
+
+// Opens the form for pin_1, types in it, and presses Save.
+async function editPin({ app, elements }, locationId, label){
+    app.showPinForm(await app.loadItem("pin_1"));
+    const form = elements["pin-form"];
+    form.querySelector("#pin-location").value = locationId;
+    form.querySelector("#pin-label").value = label;
+    await form.onsubmit({ preventDefault(){} });
+    return form;
+}
+
+test("editing a pin changes only its label and location", async () => {
+    const page = await openMapsPage();
+    const before = JSON.parse(page.app.data.get("pin_1"));
+    const form = await editPin(page, "world_1", "  Home ");
+    assert.deepEqual(JSON.parse(page.app.data.get("pin_1")), { ...before, locationId: "world_1", label: "Home" });
+    assert.equal(form.hidden, true);
+});
+
+test("a blank pin or a failed save leaves the form open and the pin alone", async () => {
+    const blank = await openMapsPage();
+    const before = blank.app.data.get("pin_1");
+    assert.equal((await editPin(blank, "", "  ")).hidden, false);
+    assert.match(blank.elements["map-status"].textContent, /Pick a location/);
+    assert.equal(blank.app.data.get("pin_1"), before);
+
+    const full = await openMapsPage();
+    full.app.saveItem = async () => { throw new Error("full"); };
+    assert.equal((await editPin(full, "", "New")).hidden, false);
+    assert.match(full.elements["map-status"].textContent, /Couldn't save/);
+    assert.equal(full.app.data.get("pin_1"), before);
+});
+
+test("a new pin from the form waits for a click on the map", async () => {
+    const { app, elements } = await openMapsPage();
+    app.showPinForm({});
+    const form = elements["pin-form"];
+    form.querySelector("#pin-label").value = "Camp";
+    await form.onsubmit({ preventDefault(){} });
+    assert.equal(app.data.size, 4); // nothing saved yet
+    await app.placePin({ lat: 50, lng: 50 });
+    assert.equal([...app.data.values()].filter(text => JSON.parse(text).label === "Camp").length, 1);
 });

@@ -119,6 +119,7 @@ function isValidBackupItem(key, item){
 // A map can't be drawn without its picture and size, so these are required.
 function isValidBackupMap(map){
     return typeof map.image === "string" && BACKUP_IMAGE_PATTERN.test(map.image) &&
+        map.image.length <= MAP_MAX_IMAGE_LENGTH &&
         Number.isInteger(map.width) && map.width > 0 &&
         Number.isInteger(map.height) && map.height > 0;
 }

@@ -638,3 +638,11 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit 4b, review.
 
 ---
+
+## Unit 4b (Maps) - Second PR Review
+**Timestamp**: 2027-01-01T05:22:49Z
+**User Input**: none (automated review result)
+**AI Response**: pr-reviewer confirmed the pin fix. Verdict still NOT ACCEPTABLE: adding a map and saving a pin edit had no tests. Added 6 tests and a picture size check for backups, and sent it for a third review. Not pushed.
+**Context**: CONSTRUCTION - Unit 4b, review.
+
+---
