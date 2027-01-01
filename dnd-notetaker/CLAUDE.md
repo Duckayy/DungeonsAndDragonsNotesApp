@@ -26,6 +26,7 @@ dnd-notetaker/
     noteCards.js       <- cards, new-note form and delete shared by characters and world
     characters.js      <- character list, search, filters, portraits
     world.js           <- locations, factions, lore, items, quests, party gold
+    maps.js            <- uploaded maps and pins (Leaflet)
     config.js          <- Supabase URL and key; blank = localStorage only
     supabaseClient.js  <- loads the Supabase library when config is filled in
     auth.js            <- sign up, log in, log out, reset, requireLogin
@@ -42,6 +43,8 @@ dnd-notetaker/
     sessions.html
     characters.html
     world.html
+    maps.html
+  vendor/leaflet/      <- Leaflet 1.9.4 minus its source map comment (don't edit)
   assets/icons/
 ```
 
@@ -93,7 +96,9 @@ type and status filters, portraits, side panel editing, inline delete.
 
 **Unit 4a (World entries): COMPLETE**: nested locations, factions, lore, items, quests, party gold.
 
-**Not started:** Unit 4b (Leaflet.js maps), Phase 5 (links, search, polish).
+**Unit 4b (Maps): COMPLETE** except per-pin visibility, which waits for sharing (Unit 0d).
+
+**Not started:** Phase 5 (links, search, polish).
 
 ## Data models (from project roadmap)
 
@@ -162,6 +167,22 @@ World entry (built, `js/world.js`). Locations, factions, lore, items and quests 
 ```
 Shared party gold is `partyGold` (text) on the campaign.
 
+Map and pin (built, `js/maps.js`):
+```js
+{
+  id: "map_1715000000000", campaignId: "campaign_...", name: "Sword Coast",
+  image: "data:image/jpeg;base64,...", // up to 2000px and about 1 MB
+  width: 2000, height: 1333, createdAt: 1715000000000
+}
+{
+  id: "pin_1715000000000", campaignId: "campaign_...", mapId: "map_...",
+  locationId: "world_...",  // "" if the pin only has a label
+  label: "",                // shown instead of the location's name if filled in
+  x: 0.25, y: 0.5,          // fractions of the picture, from the top left
+  createdAt: 1715000000000
+}
+```
+
 ## Decisions
 One line per architecture/design decision, appended as they happen — no timestamps,
 no ceremony. Check here before re-deciding something already settled.
@@ -216,6 +237,10 @@ no ceremony. Check here before re-deciding something already settled.
 - All world entries share one id prefix (`world_`) and one table, told apart by `kind`. This
   replaces the planned `loc_` ids. Quests and party inventory are in 1.0 (Decision 5).
 - Characters match a location by its name for now. Unit 5a replaces this with real links.
+- Maps have their own page. Each pin is its own note, so Unit 0d can hide single pins.
+- Leaflet is stored in `vendor/`, not loaded from a CDN: it works offline and the security
+  headers stay strict.
+- Map pictures are saved as text like portraits. About 4 or 5 large ones fit in a browser.
 - Portraits are shrunk to 240px and saved as text inside the character, so backups include them.
 - Backup import never deletes notes. If a note differs from the backup, the user chooses
   which version to keep.

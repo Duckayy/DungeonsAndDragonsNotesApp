@@ -614,3 +614,35 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Units 3 and 4a, pending review.
 
 ---
+
+## Unit 4b (Maps) - Started
+**Timestamp**: 2027-01-01T05:08:26Z
+**User Input**: "Move on to the next"
+**AI Response**: Pull request 44 was merged, so started branch `maps` from `main`. Building Unit 4b, the next unit that doesn't need Supabase.
+**Context**: CONSTRUCTION - Unit 4b, Functional Design and Code Generation.
+
+---
+
+## Unit 4b (Maps) - Done
+**Timestamp**: 2027-01-01T05:10:16Z
+**User Input**: "Move on to the next" (continued)
+**AI Response**: Built, tested and committed Unit 4b to branch `maps`. Not pushed.
+**Context**: CONSTRUCTION - Unit 4b, pending review.
+
+---
+
+## Unit 4b (Maps) - PR Review
+**Timestamp**: 2027-01-01T05:20:17Z
+**User Input**: "i added an agent called pr-reviewer.md, use that to determine the validity of pr from now on"
+**AI Response**: Ran pr-reviewer on `maps`. Verdict: NOT ACCEPTABLE (a deleted pin could be saved back; page save and delete flows untested). Fixed both plus three small flags, added 8 tests, and sent it for a second review. Not pushed.
+**Context**: CONSTRUCTION - Unit 4b, review.
+
+---
+
+## Unit 4b (Maps) - Second PR Review
+**Timestamp**: 2027-01-01T05:22:49Z
+**User Input**: none (automated review result)
+**AI Response**: pr-reviewer confirmed the pin fix. Verdict still NOT ACCEPTABLE: adding a map and saving a pin edit had no tests. Added 6 tests and a picture size check for backups, and sent it for a third review. Not pushed.
+**Context**: CONSTRUCTION - Unit 4b, review.
+
+---

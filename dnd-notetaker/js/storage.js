@@ -72,6 +72,10 @@ const WORLD_KINDS = ["location", "faction", "lore", "item", "quest"];
 const LOCATION_TYPES = ["city", "dungeon", "region", "tavern", "wilderness", "other"];
 const QUEST_STATUSES = ["open", "completed", "failed"];
 
+// The longest a map picture's text can be, about 1 MB. Used by js/maps.js and
+// js/backup.js. The database has the same limit (supabase/migrations/0003_maps.sql).
+const MAP_MAX_IMAGE_LENGTH = 1000000;
+
 // Makes sure a "Default Campaign" exists and every session has a campaignId.
 // Safe to call on every page load - does nothing once everything is migrated.
 async function migrateSessionsToDefaultCampaign(){

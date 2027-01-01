@@ -34,6 +34,20 @@ const CLOUD_TABLES = {
             status: "quest_status", giver: "giver", reward: "reward",
             description: "description", notes: "notes", tags: "tags", createdAt: "created_at"
         }
+    },
+    map_: {
+        table: "maps",
+        columns: {
+            campaignId: "campaign_key", name: "name", image: "image",
+            width: "width", height: "height", createdAt: "created_at"
+        }
+    },
+    pin_: {
+        table: "map_pins",
+        columns: {
+            campaignId: "campaign_key", mapId: "map_key", locationId: "location_key",
+            label: "label", x: "x", y: "y", createdAt: "created_at"
+        }
     }
 };
 

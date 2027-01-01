@@ -3,19 +3,19 @@
 
 const BACKUP_APP_NAME = "dnd-notetaker";
 const BACKUP_VERSION = 1;
-const BACKUP_PREFIXES = ["campaign_", "session_", "char_", "world_"];
+const BACKUP_PREFIXES = ["campaign_", "session_", "char_", "world_", "map_", "pin_"];
 
 // Only letters, numbers, _ and - are allowed after the prefix. Ids end up in
 // HTML attributes and URLs, so an edited file must not sneak other characters in.
-const BACKUP_KEY_PATTERN = /^(campaign|session|char|world)_[A-Za-z0-9_-]+$/;
+const BACKUP_KEY_PATTERN = /^(campaign|session|char|world|map|pin)_[A-Za-z0-9_-]+$/;
 
 // Every field in our data models that should hold plain text.
 const BACKUP_TEXT_FIELDS = ["name", "title", "description", "summary", "date", "inGameDate",
     "race", "class", "location", "notes",
-    "holder", "quantity", "foundAt", "giver", "reward", "partyGold"];
+    "holder", "quantity", "foundAt", "giver", "reward", "partyGold", "label"];
 
-// Portraits must be image data made by this app, never a link to another site.
-const BACKUP_PORTRAIT_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+// Portraits and maps must be image data made by this app, never a link to another site.
+const BACKUP_IMAGE_PATTERN = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 
 // ---- Export ----
 
@@ -107,10 +107,28 @@ function isValidBackupItem(key, item){
     const parentIsValid = item.parentId === undefined || item.parentId === "" ||
         (typeof item.parentId === "string" && BACKUP_KEY_PATTERN.test(item.parentId));
     const portraitIsValid = item.portrait === undefined || item.portrait === "" ||
-        (typeof item.portrait === "string" && BACKUP_PORTRAIT_PATTERN.test(item.portrait));
+        (typeof item.portrait === "string" && BACKUP_IMAGE_PATTERN.test(item.portrait));
+
+    if (key.startsWith("map_") && !isValidBackupMap(item)) return false;
+    if (key.startsWith("pin_") && !isValidBackupPin(item)) return false;
 
     return textIsValid && tagsAreValid && createdAtIsValid && campaignIsValid &&
         kindIsValid && typeIsValid && statusIsValid && parentIsValid && portraitIsValid;
+}
+
+// A map can't be drawn without its picture and size, so these are required.
+function isValidBackupMap(map){
+    return typeof map.image === "string" && BACKUP_IMAGE_PATTERN.test(map.image) &&
+        map.image.length <= MAP_MAX_IMAGE_LENGTH &&
+        Number.isInteger(map.width) && map.width > 0 &&
+        Number.isInteger(map.height) && map.height > 0;
+}
+
+function isValidBackupPin(pin){
+    const isFraction = value => Number.isFinite(value) && value >= 0 && value <= 1;
+    const isKey = value => typeof value === "string" && BACKUP_KEY_PATTERN.test(value);
+    return isFraction(pin.x) && isFraction(pin.y) && isKey(pin.mapId) &&
+        (pin.locationId === undefined || pin.locationId === "" || isKey(pin.locationId));
 }
 
 // Sorts the backup's keys into new notes and notes that differ from what's
