@@ -537,6 +537,7 @@ test("@ suggestions: best match first, and Enter never creates by surprise", () 
     assert.deepEqual(ask(""), ["Old Theron,Theron Ashvale,Mira", -1]);
     assert.deepEqual(ask("Mira went home"), ["", -1]);          // finished mention
     assert.deepEqual(ask("Mira, then"), ["", -1]);
+    assert.equal(app.getMentionChoices("mira", notes, "char_2").choices.length, 0); // typed inside Mira's own note
     assert.deepEqual(ask("Miranda"), ["+character Miranda,+location Miranda", -1]); // only starts like one
     assert.deepEqual(ask("who knows what this is"), ["", -1]);  // a sentence, not a name
 });
@@ -746,8 +747,10 @@ async function openTheron(extraFiles = []){
     const app = loadApp(Infinity, extraFiles);
     const lists = { innerHTML: "" };
     const select = { value: "", innerHTML: "", selectedIndex: 0 };
-    const section = { querySelector: selector => selector === ".link-select" ? select : lists };
-    const pane = { dataset: { sessionId: "char_1" }, querySelector: () => section };
+    const addButton = makeFakeElement();
+    lists.addEventListener = (type, handler) => { lists[type] = handler; };
+    const section = { querySelector: selector => ({ ".link-select": select, ".add-link-btn": addButton })[selector] || lists };
+    const pane = { dataset: { sessionId: "char_1" }, querySelector: () => section, querySelectorAll: () => [] };
     app.document = {
         getElementById: () => makeFakeElement(), querySelector: () => null,
         querySelectorAll: selector => selector === ".pane-content" ? [pane] : []
@@ -764,7 +767,7 @@ async function openTheron(extraFiles = []){
     // The full panel redraw isn't faked, only the part that lists links.
     panel.render = () => app.redrawLinkSections();
     await app.updateOpenLinks();
-    return { app, lists, select, panel };
+    return { app, lists, select, panel, section, pane };
 }
 
 test("deleting any note takes it out of the links of a note that's open", async () => {
@@ -819,6 +822,8 @@ test("editing an open character keeps its location id and link right", async () 
     assert.equal(id(), "world_5");
     edit("location", "Neverwinter");
     assert.equal(id(), "world_6");
+    edit("locationId", "world_gone"); // deleted, then made again under the same name
+    assert.equal(id(), "world_6");
     assert.match(link.innerHTML, /open=world_6/);
     edit("location", "On the road");
     assert.equal(id(), "");
@@ -838,4 +843,143 @@ test("dashboard: a failed map load is tried again on the next search", async () 
     await assert.rejects(app.loadDashboardMaps());
     app.loadItems = realLoad;
     assert.equal((await app.loadDashboardMaps()).length, 0);
+});
+
+test("the link buttons add, remove and open the right note", async () => {
+    const { app, lists, select, panel, section, pane } = await openTheron();
+    panel.noteType.refreshList = async () => {};
+    const opened = [];
+    panel.open = id => opened.push(id);
+    app.attachLinkListeners({ querySelectorAll: () => [pane] });
+    const savedLinks = async () => {
+        await panel._flushSave("char_1");
+        return JSON.parse(app.data.get("char_1")).links;
+    };
+
+    // The list has one listener, which asks what was clicked.
+    const clickInList = (className, dataset, keys = {}) => {
+        let stayedOnPage = false;
+        lists.click({ target: { closest: selector => selector === className ? { dataset } : null },
+            preventDefault(){ stayedOnPage = true; }, ...keys });
+        return stayedOnPage;
+    };
+    clickInList(".remove-link-btn", { removeId: "char_2" });
+    assert.deepEqual(await savedLinks(), ["world_1", "session_1"]);
+    assert.equal(lists.innerHTML.includes("Mira"), false);
+
+    const addButton = section.querySelector(".add-link-btn");
+    select.value = "";
+    addButton.handlers.click(); // nothing chosen, so nothing happens
+    select.value = "char_2";
+    addButton.handlers.click();
+    assert.deepEqual(await savedLinks(), ["world_1", "session_1", "char_2"]);
+
+    // Characters open as a tab on this page. Other kinds, and Ctrl+click, follow the link.
+    panel.noteType.prefix = "char_";
+    assert.equal(clickInList(".note-link", { noteId: "char_2" }), true);
+    assert.equal(clickInList(".note-link", { noteId: "world_1" }), false);
+    assert.equal(clickInList(".note-link", { noteId: "char_2" }, { ctrlKey: true }), false);
+    assert.deepEqual(opened, ["char_2"]);
+});
+
+test("@ menu: typing on while a note is being created loses nothing", async () => {
+    const { app, box, type, press, getLinks } = await openMentionBox(false);
+    const realSave = app.saveItem;
+    let finishSaving;
+    app.saveItem = async (...args) => {
+        await new Promise(resolve => { finishSaving = resolve; }); // a slow connection
+        return realSave(...args);
+    };
+    type("Then @Strahd");
+    await press("ArrowDown");
+    await press("Enter");
+    type(" arrived");
+    finishSaving();
+    for (let i = 0; i < 20; i++) await null;
+    assert.equal(box.value, "Then @Strahd arrived");
+    assert.equal(getLinks().length, 1);
+});
+
+test("@ menu: a failed refresh after creating isn't reported as a failed save", async () => {
+    const { app, pane, type, press, getLinks } = await openMentionBox(false);
+    app.loadItems = async () => { throw new Error("offline"); };
+    type("@Strahd");
+    await press("ArrowDown");
+    await press("Enter");
+    assert.equal(getLinks().length, 1);
+    assert.match(pane.querySelector(".link-status").textContent, /^Created/);
+});
+
+// The dashboard after its real load code has run, with a working fake address bar.
+async function openDashboard(search){
+    const app = loadApp(Infinity, ["dashboard.js"]);
+    const elements = {};
+    const tagButtons = ["Ally", "loot"].map(tag => ({ dataset: { tag }, focus(){} }));
+    app.document = { getElementById: id => elements[id] ||= makeFakeElement(), querySelectorAll: () => tagButtons };
+    app.window.location.search = search;
+    app.history = { replaceState(state, title, url){ app.window.location.search = url.slice(url.indexOf("?")); } };
+    await app.saveItem("char_1", { id: "char_1", campaignId: "campaign_1", name: "Theron", tags: ["Ally"] });
+    await app.saveItem("char_2", { id: "char_2", campaignId: "campaign_1", name: "Mira", tags: ["loot"] });
+
+    let load;
+    app.window.addEventListener = (type, handler) => { load = handler; };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/dashboard.js"), "utf8")
+        .match(/window\.addEventListener\("load"[\s\S]*$/)[0], app);
+    await load();
+    const settle = async () => { for (let i = 0; i < 20; i++) await null; };
+    return {
+        elements,
+        getUrl: () => app.window.location.search,
+        getContent: () => elements["dashboard-content"].innerHTML,
+        clickTag: async tag => {
+            elements["dashboard-tags"].handlers.click({ target: { closest: () => tagButtons.find(b => b.dataset.tag === tag) } });
+            await settle();
+        },
+        typeSearch: async text => {
+            elements["dashboard-search"].value = text;
+            elements["dashboard-search"].handlers.input();
+            await settle();
+        },
+        failMaps: () => { app.loadItems = async () => { throw new Error("offline"); }; }
+    };
+}
+
+test("dashboard: tags turn on, switch and off, and everything stays in the URL", async () => {
+    const { getUrl, getContent, clickTag, typeSearch } = await openDashboard("?campaign=campaign_1");
+    assert.match(getContent(), /Latest session/);
+
+    await clickTag("Ally");
+    assert.equal(getUrl(), "?campaign=campaign_1&tag=Ally");
+    assert.ok(getContent().includes("Theron") && !getContent().includes("Mira"));
+    await clickTag("loot"); // switches
+    assert.equal(getUrl(), "?campaign=campaign_1&tag=loot");
+    await typeSearch("mira & co");
+    assert.equal(getUrl(), "?campaign=campaign_1&tag=loot&q=mira+%26+co");
+    await clickTag("loot"); // the active one turns off, the search stays
+    assert.equal(getUrl(), "?campaign=campaign_1&q=mira+%26+co");
+    await typeSearch("");
+    assert.equal(getUrl(), "?campaign=campaign_1");
+    assert.match(getContent(), /Latest session/);
+});
+
+test("dashboard: coming back to a search shows the same results", async () => {
+    const { elements, getContent } = await openDashboard("?campaign=campaign_1&q=theron");
+    assert.equal(elements["dashboard-search"].value, "theron");
+    assert.ok(getContent().includes("Theron") && !getContent().includes("Mira"));
+});
+
+test("dashboard: says so if results can't load", async () => {
+    const { getContent, typeSearch, failMaps } = await openDashboard("?campaign=campaign_1");
+    failMaps();
+    await typeSearch("theron");
+    assert.match(getContent(), /Couldn't load/);
+});
+
+test("@ menu: a note's own name doesn't offer to create a copy of it", async () => {
+    const { app, menu, type } = await openMentionBox(false); // the open session is called "S"
+    await app.refreshLinkableNotes();
+    type("@S");
+    assert.equal(menu.innerHTML.includes("Create"), false);
+    type("tr");
+    assert.equal(menu.innerHTML.includes("Create"), true);
 });

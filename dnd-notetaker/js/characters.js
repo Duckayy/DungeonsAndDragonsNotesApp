@@ -194,15 +194,16 @@ function findLocationId(text){
 }
 
 // Runs after any edit to an open character. Editing the Location box always
-// looks the location up again. Other edits only fill in an id that's missing,
-// for characters made before ids existed.
+// looks the location up again. Other edits only fill in an id that's missing or whose
+// location was deleted.
 function updateLocationId(pane, editedField){
     const characterId = pane.dataset.sessionId;
     const character = SessionPanel._getSessionData(characterId);
     if (!character) return;
 
     const locationId = findLocationId(character.location);
-    if (editedField === "location" || (!character.locationId && locationId)){
+    const hasWorkingId = characterLocations.some(location => location.id === character.locationId);
+    if (editedField === "location" || (!hasWorkingId && locationId)){
         SessionPanel.handleFieldChange(characterId, "locationId", locationId);
         pane.querySelector(".open-location").innerHTML =
             buildOpenLocationHTML(SessionPanel._getSessionData(characterId));

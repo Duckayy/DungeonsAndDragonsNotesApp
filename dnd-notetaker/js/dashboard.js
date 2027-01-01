@@ -1,6 +1,5 @@
 // Campaign dashboard: the latest session, open quests, recently edited notes,
 // plus search and tags across the whole campaign.
-// Rules LR8-LR11: aidlc-docs/construction/5a-links-search/functional-design/
 
 const RECENT_NOTE_COUNT = 5;
 const SNIPPET_LENGTH = 140;
@@ -117,7 +116,14 @@ async function drawDashboard(){
         return;
     }
 
-    const maps = await loadDashboardMaps();
+    let maps;
+    try {
+        maps = await loadDashboardMaps();
+    } catch (error) {
+        if (drawId !== latestDashboardDraw) return;
+        document.getElementById("dashboard-content").innerHTML = "<p>Couldn't load the results. Try searching again.</p>";
+        return;
+    }
     if (drawId !== latestDashboardDraw) return; // the search changed while maps were loading
     const results = [...dashboardNotes, ...maps]
         .filter(note => !tag || hasTag(note, tag))

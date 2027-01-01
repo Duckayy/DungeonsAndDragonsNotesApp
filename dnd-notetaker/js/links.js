@@ -1,7 +1,6 @@
 // Links between notes: the "Linked notes" and "Mentioned in" lists in the side
 // panel, and the suggestions that appear after typing @.
 // Needs js/storage.js and js/noteCards.js first.
-// Rules LR1-LR7: aidlc-docs/construction/5a-links-search/functional-design/
 
 const LINKABLE_PREFIXES = ["session_", "char_", "world_"];
 const MAX_MENTION_CHOICES = 6;
@@ -197,9 +196,10 @@ function getMentionQuery(text, cursor){
 
 // What to offer for the typed text: notes whose name contains it (names that
 // start with it first), then creating a new one. Empty means no menu.
-function getMentionChoices(query, notes){
+// The open note can't link to itself, but its name still counts as taken.
+function getMentionChoices(query, notes, openNoteId){
     const typed = query.toLowerCase();
-    const matches = notes.filter(note => getNoteName(note).toLowerCase().includes(typed))
+    const matches = notes.filter(note => note.id !== openNoteId && getNoteName(note).toLowerCase().includes(typed))
         .sort((a, b) => getNoteName(b).toLowerCase().startsWith(typed) - getNoteName(a).toLowerCase().startsWith(typed))
         .slice(0, MAX_MENTION_CHOICES)
         .map(note => ({ note }));
@@ -259,33 +259,49 @@ function attachMentionMenu(textarea, noteId){
     const update = () => {
         const mention = getMentionQuery(textarea.value, textarea.selectionStart);
         if (!mention) return close();
-        ({ choices, highlighted } = getMentionChoices(mention.query, linkableNotes.filter(note => note.id !== noteId)));
+        ({ choices, highlighted } = getMentionChoices(mention.query, linkableNotes, noteId));
         draw();
     };
 
     const choose = async (choice) => {
         close();
+        // Remember exactly what was typed, because creating a note takes time
+        // and the user may keep typing after it.
+        const mention = getMentionQuery(textarea.value, textarea.selectionStart);
+        const status = textarea.closest(".pane-content").querySelector(".link-status");
+        status.textContent = ""; // clear any message from an earlier try
         let note = choice.note;
         if (!note){
             try {
                 note = await createMentionedNote(choice.create, choice.name);
             } catch (error) {
-                const status = textarea.closest(".pane-content").querySelector(".link-status");
                 status.textContent = "Couldn't create it. Your browser's storage may be full.";
                 return;
             }
         }
 
-        // Swap the typed "@the" for the full name. Look again for where it is,
-        // because creating a note takes time and the text may have changed.
-        const mention = getMentionQuery(textarea.value, textarea.selectionStart);
-        if (mention && textarea.isConnected){
-            textarea.setRangeText("@" + getNoteName(note) + " ", mention.start, textarea.selectionStart, "end");
+        // Swap the typed "@the" for the full name, if it's still there.
+        const end = mention ? mention.start + 1 + mention.query.length : 0;
+        if (mention && textarea.isConnected && textarea.value.slice(mention.start, end) === "@" + mention.query){
+            const space = /^\s/.test(textarea.value.slice(end)) ? "" : " ";
+            // Keep the cursor where it is if the user has already typed on.
+            const cursorMode = textarea.selectionStart === end ? "end" : "preserve";
+            textarea.setRangeText("@" + getNoteName(note) + space, mention.start, end, cursorMode);
             textarea.dispatchEvent(new Event("input", { bubbles: true })); // so it autosaves
             close();
             textarea.focus();
         }
         addLink(noteId, note.id);
+
+        if (choice.create){
+            try {
+                await updateOpenLinks();
+                await SessionPanel.noteType.refreshList(); // show it if this page lists that kind
+            } catch (error) {
+                // It is saved, so don't make it sound like it should be created again.
+                status.textContent = "Created, but this page couldn't refresh. Reload to see it.";
+            }
+        }
     };
 
     textarea.addEventListener("input", update);
@@ -324,7 +340,5 @@ async function createMentionedNote(kind, name){
         : { id: "world_" + Date.now(), kind: "location", type: "other", parentId: "", ...shared };
 
     await saveItem(note.id, note);
-    await updateOpenLinks();
-    await SessionPanel.noteType.refreshList(); // show it if this page lists that kind
     return note;
 }
