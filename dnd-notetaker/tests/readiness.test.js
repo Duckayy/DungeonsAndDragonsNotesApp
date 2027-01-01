@@ -90,6 +90,10 @@ test("bad files are rejected", () => {
         wrap({ char_1: { id: "char_1", type: "Wizard" } }),
         wrap({ char_1: { id: "char_1", status: "sleepy" } }),
         wrap({ world_1: { id: "world_1" } }),
+        wrap({ map_1: { id: "map_1", name: "No picture" } }),
+        wrap({ map_1: { id: "map_1", image: "https://example.com/a.jpg", width: 1, height: 1 } }),
+        wrap({ pin_1: { id: "pin_1", mapId: "map_1", x: 2, y: 0 } }),
+        wrap({ pin_1: { id: "pin_1", x: 0, y: 0 } }),
         wrap({ world_1: { id: "world_1", kind: "location", type: "PC" } }),
         wrap({ world_1: { id: "world_1", kind: "quest", status: "alive" } }),
         wrap({ world_1: { id: "world_1", kind: "location", parentId: "\"><img>" } }),
@@ -206,4 +210,41 @@ test("children follow their parent, and open quests come first", () => {
 
     const quests = [{ name: "A", status: "failed" }, { name: "B", status: "completed" }, { name: "Z", status: "open" }];
     assert.deepEqual(quests.sort(app.compareWorldEntries).map(q => q.name), ["Z", "B", "A"]);
+});
+
+test("maps and pins survive a backup", async () => {
+    const app = loadApp();
+    const map = { id: "map_1", campaignId: "campaign_1", name: "Coast", image: "data:image/jpeg;base64,AA==", width: 20, height: 10 };
+    const pin = { id: "pin_1", campaignId: "campaign_1", mapId: "map_1", locationId: "", label: "Here", x: 0.25, y: 1 };
+    await app.saveItem("map_1", map);
+    await app.saveItem("pin_1", pin);
+    const backup = app.parseBackup(JSON.stringify(await app.buildBackup()));
+    assert.deepEqual(JSON.parse(JSON.stringify(backup.items)), { map_1: map, pin_1: pin });
+});
+
+test("pin positions convert both ways and stay on the map", () => {
+    const app = loadApp(Infinity, ["maps.js"]);
+    for (let seed = 1; seed <= 300; seed++){
+        const random = makeRandom(seed);
+        const map = { width: 1 + random(4000), height: 1 + random(4000) };
+        const pin = { x: random(1001) / 1000, y: random(1001) / 1000 };
+        const [lat, lng] = app.pinToLatLng(pin, map);
+        const back = app.latLngToPosition({ lat, lng }, map);
+        assert.ok(Math.abs(back.x - pin.x) < 1e-9 && Math.abs(back.y - pin.y) < 1e-9, `seed ${seed}`);
+
+        // A click outside the picture is pulled back to its edge.
+        const outside = app.latLngToPosition({ lat: -5, lng: map.width + 5 }, map);
+        assert.deepEqual([outside.x, outside.y], [1, 1]);
+
+        const size = app.fitInside(map.width, map.height, 2000);
+        assert.ok(Math.max(size.width, size.height) <= 2000 && size.width >= 1 && size.height >= 1);
+    }
+});
+
+test("pin names: label, then location, then a fallback", () => {
+    const app = loadApp(Infinity, ["maps.js"]);
+    const locations = [{ id: "world_1", name: "Waterdeep" }];
+    assert.equal(app.getPinName({ locationId: "world_1", label: "Home" }, locations), "Home");
+    assert.equal(app.getPinName({ locationId: "world_1", label: "" }, locations), "Waterdeep");
+    assert.equal(app.getPinName({ locationId: "world_2", label: "" }, locations), "Deleted location");
 });

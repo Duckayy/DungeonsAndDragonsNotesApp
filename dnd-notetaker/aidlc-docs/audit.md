@@ -614,3 +614,19 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Units 3 and 4a, pending review.
 
 ---
+
+## Unit 4b (Maps) - Started
+**Timestamp**: 2027-01-01T05:08:26Z
+**User Input**: "Move on to the next"
+**AI Response**: Pull request 44 was merged, so started branch `maps` from `main`. Building Unit 4b, the next unit that doesn't need Supabase.
+**Context**: CONSTRUCTION - Unit 4b, Functional Design and Code Generation.
+
+---
+
+## Unit 4b (Maps) - Done
+**Timestamp**: 2027-01-01T05:10:16Z
+**User Input**: "Move on to the next" (continued)
+**AI Response**: Built, tested and committed Unit 4b to branch `maps`. Not pushed.
+**Context**: CONSTRUCTION - Unit 4b, pending review.
+
+---

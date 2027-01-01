@@ -105,7 +105,7 @@ async function deleteCampaign(card){
     const campaignId = card.dataset.id;
     const campaign = await loadItem(campaignId);
 
-    if (!window.confirm(`Delete "${campaign.name}"? Its sessions and characters will be kept but orphaned.`)) return;
+    if (!window.confirm(`Delete "${campaign.name}"? Its sessions, characters, world entries and maps will be kept but orphaned.`)) return;
 
     await deleteItem(campaignId);
     await renderCampaigns("campaign-list");

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maps</title>
+    <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <!-- page content -->
+    <nav>
+        <!-- your nav links here -->
+         <a href="../index.html">Home</a>
+         <a href="campaigns.html">Campaigns</a>
+         <a href="sessions.html">Sessions</a>
+         <a href="world.html">World</a>
+         <a href="maps.html">Maps</a>
+         <a href="characters.html">Characters</a>
+         <span id="nav-breadcrumb"></span>
+    </nav>
+
+    <main>
+         <h1>Maps</h1>
+         <!-- Filled in by js/maps.js -->
+         <div id="map-tabs" class="world-tabs"></div>
+         <p id="map-empty"></p>
+
+         <div id="map-viewer" hidden>
+             <div class="filter-bar">
+                 <label>Map name <input type="text" id="map-name"></label>
+                 <button type="button" id="new-pin-btn">+ Add Pin</button>
+                 <div id="map-delete-row">
+                     <button type="button" id="map-delete-btn">Delete Map</button>
+                     <div class="delete-confirm">
+                         <span>Delete this map and its pins?</span>
+                         <button type="button" class="confirm-delete-btn">Confirm</button>
+                         <button type="button" class="cancel-delete-btn">Cancel</button>
+                     </div>
+                 </div>
+             </div>
+             <form id="pin-form" class="filter-bar" hidden></form>
+         </div>
+         <!-- Always takes up space, so the map doesn't jump when a message appears -->
+         <div class="map-status-row">
+             <span id="map-status" role="status"></span>
+             <button type="button" id="cancel-placing-btn" hidden>Cancel placing</button>
+         </div>
+         <div id="map-canvas"></div>
+         <form id="new-map-form" class="filter-bar" hidden>
+             <h2>Add a Map</h2>
+             <label>Name <input type="text" id="new-map-name"></label>
+             <label>Picture <input type="file" id="new-map-file" accept="image/*" required></label>
+             <button type="submit">+ Add Map</button>
+         </form>
+    </main>
+
+    <!-- script tags here -->
+
+    <script src="../js/config.js"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/cloudStorage.js"></script>
+    <script src="../js/storage.js"></script>
+    <script src="../js/noteCards.js"></script>
+    <script src="../vendor/leaflet/leaflet.js"></script>
+    <script src="../js/maps.js"></script>
+    <script src="../js/nav.js"></script>
+</body>
+</html>

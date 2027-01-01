@@ -208,6 +208,50 @@
     font-size: 0.8rem;
 }
 
+/* Maps page (js/maps.js) */
+#map-canvas {
+    height: 70vh;
+    margin: 0.5rem;
+    background-color: var(--color-nav);
+    border: 1px solid var(--color-accent);
+    border-radius: 8px;
+    isolation: isolate; /* keeps Leaflet's high z-index values inside this box */
+}
+
+.map-status-row {
+    min-height: 3rem;
+    margin: 0.5rem;
+}
+
+#map-viewer[hidden] ~ #map-canvas {
+    display: none; /* no map to show yet */
+}
+
+#map-canvas.placing-pin {
+    cursor: crosshair;
+}
+
+.map-pin {
+    box-sizing: border-box;
+    background-color: var(--color-accent);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 4px #000;
+}
+
+.map-pin:focus-visible {
+    outline: 3px solid #ffd75e;
+}
+
+.leaflet-popup-content .pin-actions {
+    margin-top: 0.5rem;
+}
+
+.leaflet-popup-content .cancel-delete-btn {
+    color: #333; /* popups have a white background */
+    border-color: #333;
+}
+
 /* Backup section on the campaigns page (js/backup.js) */
 .backup-section {
     margin-top: 2rem;
