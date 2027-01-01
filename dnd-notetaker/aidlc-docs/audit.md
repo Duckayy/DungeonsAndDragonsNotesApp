@@ -630,3 +630,11 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit 4b, pending review.
 
 ---
+
+## Unit 4b (Maps) - PR Review
+**Timestamp**: 2027-01-01T05:20:17Z
+**User Input**: "i added an agent called pr-reviewer.md, use that to determine the validity of pr from now on"
+**AI Response**: Ran pr-reviewer on `maps`. Verdict: NOT ACCEPTABLE (a deleted pin could be saved back; page save and delete flows untested). Fixed both plus three small flags, added 8 tests, and sent it for a second review. Not pushed.
+**Context**: CONSTRUCTION - Unit 4b, review.
+
+---

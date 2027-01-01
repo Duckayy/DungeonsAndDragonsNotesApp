@@ -5,6 +5,7 @@
 
 const MAP_MAX_SIDE = 2000;           // pixels
 const MAP_MAX_IMAGE_LENGTH = 1000000; // characters of image text, about 1 MB
+const PIN_SAVE_ERROR = "Couldn't save the pin. Your browser's storage may be full.";
 
 let campaignMaps = [];
 let campaignPins = [];
@@ -18,6 +19,8 @@ let markerLayer = null;  // holds the pins, so they can be redrawn on their own
 // What the next click on the map does: null (nothing), or a pin object to
 // place there. A pin without an id is a new one.
 let pinBeingPlaced = null;
+
+let editedPinId = null; // the saved pin open in the form, if any
 
 // ---- Small helpers ----
 
@@ -73,10 +76,14 @@ function getCurrentMap(){
     return campaignMaps.find(map => map.id === mapId) || campaignMaps[0] || null;
 }
 
-function openMap(mapId){
+function setMapInUrl(mapId){
     const params = new URLSearchParams(window.location.search);
     params.set("map", mapId);
     history.replaceState(null, "", window.location.pathname + "?" + params.toString());
+}
+
+function openMap(mapId){
+    setMapInUrl(mapId);
     stopPlacing();
     drawMaps();
 }
@@ -210,10 +217,17 @@ function buildPinPopup(pin, name){
     });
     popup.querySelector(".pin-delete-btn").addEventListener("click", () => popup.classList.add("confirming-delete"));
     popup.querySelector(".cancel-delete-btn").addEventListener("click", () => popup.classList.remove("confirming-delete"));
-    popup.querySelector(".confirm-delete-btn").addEventListener("click", async () => {
-        if (await tryStorage(() => deleteItem(pin.id), "Couldn't delete the pin.")) await renderMaps();
-    });
+    popup.querySelector(".confirm-delete-btn").addEventListener("click", () => deletePin(pin.id));
     return popup;
+}
+
+async function deletePin(pinId){
+    // The form and placing mode each hold a copy of the pin. Close them if
+    // it's this one, or saving that copy later would bring the pin back.
+    if (pinBeingPlaced && pinBeingPlaced.id === pinId) stopPlacing();
+    if (editedPinId === pinId) hidePinForm();
+
+    if (await tryStorage(() => deleteItem(pinId), "Couldn't delete the pin.")) await renderMaps();
 }
 
 // ---- Adding, editing and moving pins ----
@@ -222,6 +236,7 @@ function buildPinPopup(pin, name){
 function showPinForm(pin){
     stopPlacing();
     showMapStatus("");
+    editedPinId = pin.id || null;
     const form = document.getElementById("pin-form");
     const options = buildPinLocationOptionsHTML(pin.locationId);
 
@@ -265,6 +280,7 @@ function buildPinLocationOptionsHTML(selectedId){
 }
 
 function hidePinForm(){
+    editedPinId = null;
     document.getElementById("pin-form").hidden = true;
     showMapStatus("");
 }
@@ -291,7 +307,7 @@ async function placePin(latLng){
     const map = getCurrentMap();
     stopPlacing(); // right away, so a double click can't place it twice
 
-    await savePin({
+    const saved = await savePin({
         id: "pin_" + Date.now(),
         campaignId: map.campaignId,
         mapId: map.id,
@@ -299,11 +315,14 @@ async function placePin(latLng){
         ...pin, // when moving, the pin's own id and dates replace the ones above
         ...latLngToPosition(latLng, map)
     });
+    if (!saved && !pin.id){
+        showPinForm(pin); // give back what was typed for the new pin, so it can be retried
+        showMapStatus(PIN_SAVE_ERROR);
+    }
 }
 
 async function savePin(pin){
-    const saved = await tryStorage(() => saveItem(pin.id, pin),
-        "Couldn't save the pin. Your browser's storage may be full.");
+    const saved = await tryStorage(() => saveItem(pin.id, pin), PIN_SAVE_ERROR);
     if (saved) await renderMaps();
     return saved;
 }
@@ -374,11 +393,16 @@ async function addMap(event){
 async function renameMap(){
     const map = getCurrentMap();
     const name = document.getElementById("map-name").value.trim() || "Unnamed Map";
-    if (await tryStorage(() => saveItem(map.id, { ...map, name }), "Couldn't rename the map.")){
-        showMapStatus("Renamed.");
-        openMap(map.id); // stay on this map even if its place in the order changes
-        await renderMaps();
-    }
+    setMapInUrl(map.id); // stay on this map even if its place in the order changes
+    if (!(await tryStorage(() => saveItem(map.id, { ...map, name }), "Couldn't rename the map."))) return;
+
+    // Only the tab's text changes here. Clicking another tab is what ends the
+    // typing, and rebuilding the tabs in the middle of that click would lose it.
+    map.name = name;
+    const tab = document.querySelector(`#map-tabs [data-map-id="${map.id}"]`);
+    if (tab) tab.textContent = name;
+    if (getCurrentMap() === map) document.getElementById("map-name").value = name;
+    showMapStatus("Renamed.");
 }
 
 async function deleteMap(){

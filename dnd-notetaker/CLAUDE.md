@@ -44,7 +44,7 @@ dnd-notetaker/
     characters.html
     world.html
     maps.html
-  vendor/leaflet/      <- Leaflet 1.9.4, unmodified copy (don't edit)
+  vendor/leaflet/      <- Leaflet 1.9.4 minus its source map comment (don't edit)
   assets/icons/
 ```
 

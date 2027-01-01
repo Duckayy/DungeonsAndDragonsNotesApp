@@ -248,3 +248,131 @@ test("pin names: label, then location, then a fallback", () => {
     assert.equal(app.getPinName({ locationId: "world_1", label: "" }, locations), "Waterdeep");
     assert.equal(app.getPinName({ locationId: "world_2", label: "" }, locations), "Deleted location");
 });
+
+// A stand-in for page elements: accepts anything the page code does to it, and
+// remembers what was put in innerHTML and which handlers were attached.
+function makeFakeElement(){
+    const children = {};
+    return {
+        innerHTML: "", textContent: "", value: "", hidden: false, handlers: {},
+        classList: { add(){}, remove(){} },
+        addEventListener(type, handler){ this.handlers[type] = handler; },
+        focus(){},
+        querySelector(selector){ return children[selector] ||= makeFakeElement(); },
+        querySelectorAll(){ return []; }
+    };
+}
+
+// Opens the Maps page with two maps that have one pin each.
+async function openMapsPage(){
+    const app = loadApp(Infinity, ["maps.js"]);
+    const elements = {};
+    app.document = {
+        getElementById: id => elements[id] ||= makeFakeElement(),
+        createElement: makeFakeElement,
+        querySelector: () => null,
+        querySelectorAll: () => []
+    };
+    app.URLSearchParams = URLSearchParams;
+    app.window.location = { search: "?campaign=campaign_1&map=map_1", pathname: "/maps.html" };
+    app.history = { replaceState(){} };
+    app.createLeafletMap = () => {}; // these two need the real Leaflet and a screen
+    app.drawPins = () => {};
+
+    const image = "data:image/jpeg;base64,AA==";
+    for (const n of [1, 2]){
+        await app.saveItem("map_" + n, { id: "map_" + n, campaignId: "campaign_1", name: "Map " + n, image, width: 100, height: 100 });
+        await app.saveItem("pin_" + n, { id: "pin_" + n, campaignId: "campaign_1", mapId: "map_" + n, locationId: "", label: "Pin " + n, x: 0, y: 0, createdAt: 5 });
+    }
+    await app.renderMaps();
+    return { app, elements };
+}
+
+test("deleting a map deletes its pins and nobody else's", async () => {
+    const { app } = await openMapsPage();
+    await app.deleteMap();
+    assert.deepEqual([...app.data.keys()], ["map_2", "pin_2"]);
+});
+
+test("moving a pin only changes its position", async () => {
+    const { app } = await openMapsPage();
+    const pin = await app.loadItem("pin_1");
+    app.startPlacing(pin, "");
+    await app.placePin({ lat: 25, lng: 50 });
+    assert.deepEqual(JSON.parse(app.data.get("pin_1")), { ...JSON.parse(JSON.stringify(pin)), x: 0.5, y: 0.75 });
+
+    await app.placePin({ lat: 99, lng: 99 }); // placing is over, so this does nothing
+    assert.equal(JSON.parse(app.data.get("pin_1")).x, 0.5);
+});
+
+test("a new pin is saved on the open map", async () => {
+    const { app } = await openMapsPage();
+    app.startPlacing({ locationId: "world_1", label: "" }, "");
+    await app.placePin({ lat: 100, lng: 0 });
+    const added = [...app.data.values()].map(text => JSON.parse(text)).find(item => item.locationId === "world_1");
+    assert.match(added.id, /^pin_\d+$/);
+    assert.deepEqual([added.mapId, added.campaignId, added.x, added.y], ["map_1", "campaign_1", 0, 0]);
+});
+
+test("a deleted pin can't be saved back by the form or by moving it", async () => {
+    const moving = (await openMapsPage()).app;
+    moving.startPlacing(await moving.loadItem("pin_1"), "");
+    await moving.deletePin("pin_1");
+    await moving.placePin({ lat: 1, lng: 1 });
+    assert.equal(moving.data.has("pin_1"), false);
+
+    const { app, elements } = await openMapsPage();
+    app.showPinForm(await app.loadItem("pin_1"));
+    await app.deletePin("pin_2"); // a different pin: the form must stay open
+    assert.equal(elements["pin-form"].hidden, false);
+    await app.deletePin("pin_1");
+    assert.equal(elements["pin-form"].hidden, true);
+});
+
+test("a new pin that couldn't be saved goes back into the form", async () => {
+    const { app, elements } = await openMapsPage();
+    app.startPlacing({ locationId: "", label: "Camp" }, "");
+    app.saveItem = async () => { throw new Error("full"); };
+    await app.placePin({ lat: 1, lng: 1 });
+    assert.equal(elements["pin-form"].hidden, false);
+    assert.match(elements["pin-form"].innerHTML, /value="Camp"/);
+    assert.match(elements["map-status"].textContent, /Couldn't save/);
+});
+
+test("renaming a map saves the name and keeps its picture", async () => {
+    const { app, elements } = await openMapsPage();
+    elements["map-name"].value = "  Sword Coast ";
+    await app.renameMap();
+    const saved = JSON.parse(app.data.get("map_1"));
+    assert.deepEqual([saved.name, saved.width, saved.image], ["Sword Coast", 100, "data:image/jpeg;base64,AA=="]);
+});
+
+test("pin popups and labels escape what the user typed", async () => {
+    const bad = "<img src=x onerror=alert(1)>";
+    const app = loadApp(Infinity, ["maps.js"]);
+    app.document = { createElement: makeFakeElement };
+    app.URLSearchParams = URLSearchParams;
+    app.window.location = { search: "?campaign=campaign_1" };
+    vm.runInContext(`campaignLocations = [{ id: "world_1", name: ${JSON.stringify(bad)}, description: ${JSON.stringify(bad)} }]`, app);
+    assert.equal(app.buildPinPopup({ id: "pin_1", locationId: "world_1" }, bad).innerHTML.includes("<img"), false);
+
+    // A tiny Leaflet stand-in that catches the label text.
+    let label = "";
+    const marker = { bindTooltip(html){ label = html; }, bindPopup(){}, addTo(){} };
+    app.L = { marker: () => marker, divIcon(){} };
+    vm.runInContext(`markerLayer = { clearLayers(){} }; campaignPins = [{ mapId: "map_1", x: 0, y: 0, label: ${JSON.stringify(bad)} }]`, app);
+    app.drawPins({ id: "map_1", width: 1, height: 1 });
+    assert.equal(label, "&lt;img src=x onerror=alert(1)&gt;");
+});
+
+test("every field of a map and a pin survives the trip to a database row", () => {
+    const app = loadApp(Infinity, ["cloudStorage.js"]);
+    const notes = [
+        { id: "map_1", campaignId: "campaign_1", name: "Coast", image: "data:image/jpeg;base64,AA==", width: 20, height: 10, createdAt: 5000 },
+        { id: "pin_1", campaignId: "campaign_1", mapId: "map_1", locationId: "world_1", label: "Here", x: 0.25, y: 1, createdAt: 5000 }
+    ];
+    notes.forEach(note => {
+        const back = app.fromCloudRow(note.id, app.toCloudRow(note.id, note));
+        assert.deepEqual(JSON.parse(JSON.stringify(back)), note);
+    });
+});
