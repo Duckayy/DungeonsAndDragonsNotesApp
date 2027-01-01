@@ -646,3 +646,11 @@ Recorded as requirements, not questions: the anon key is treated as a public ide
 **Context**: CONSTRUCTION - Unit 4b, review.
 
 ---
+
+## Unit 5a (Links and Search) - Started
+**Timestamp**: 2027-01-01T05:43:04Z
+**User Input**: "if verdict is acceptable merge for me", then "Start Unit 5a"
+**AI Response**: Merged pull request 45 after confirming it was the reviewed version. Started branch `links-and-search` from `main`.
+**Context**: CONSTRUCTION - Unit 5a, Functional Design and Code Generation.
+
+---

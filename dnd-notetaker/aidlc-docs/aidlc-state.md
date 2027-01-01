@@ -105,3 +105,8 @@
 - [x] Functional Design (`aidlc-docs/construction/4b-maps/functional-design/`)
 - [ ] NFR Requirements, NFR Design, Infrastructure Design — SKIPPED (nothing new)
 - [x] Code Generation (`aidlc-docs/construction/4b-maps/code/summary.md`) — built and tested, pending user review. Per-pin visibility moves to Unit 0d.
+
+## 🟢 CONSTRUCTION PHASE (unit: 5a — Links and Search)
+- [x] Functional Design (`aidlc-docs/construction/5a-links-search/functional-design/`)
+- [ ] NFR Requirements, NFR Design, Infrastructure Design — SKIPPED (nothing new)
+- [x] Code Generation (`aidlc-docs/construction/5a-links-search/code/summary.md`) — built and tested, pr-reviewer next

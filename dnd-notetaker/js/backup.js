@@ -93,7 +93,11 @@ function isValidBackupItem(key, item){
         item[field] === undefined || typeof item[field] === "string");
     const tagsAreValid = item.tags === undefined ||
         (Array.isArray(item.tags) && item.tags.every(tag => typeof tag === "string"));
-    const createdAtIsValid = item.createdAt === undefined || Number.isFinite(item.createdAt);
+    const datesAreValid = [item.createdAt, item.updatedAt].every(date => date === undefined || Number.isFinite(date));
+    const isKeyOrBlank = value => value === undefined || value === "" ||
+        (typeof value === "string" && BACKUP_KEY_PATTERN.test(value));
+    const linksAreValid = item.links === undefined ||
+        (Array.isArray(item.links) && item.links.every(id => typeof id === "string" && BACKUP_KEY_PATTERN.test(id)));
     const campaignIsValid = item.campaignId === undefined ||
         (typeof item.campaignId === "string" && BACKUP_KEY_PATTERN.test(item.campaignId));
 
@@ -104,15 +108,14 @@ function isValidBackupItem(key, item){
         (isWorldEntry ? LOCATION_TYPES : CHARACTER_TYPES).includes(item.type);
     const statusIsValid = item.status === undefined ||
         (isWorldEntry ? QUEST_STATUSES : CHARACTER_STATUSES).includes(item.status);
-    const parentIsValid = item.parentId === undefined || item.parentId === "" ||
-        (typeof item.parentId === "string" && BACKUP_KEY_PATTERN.test(item.parentId));
+    const parentIsValid = isKeyOrBlank(item.parentId);
     const portraitIsValid = item.portrait === undefined || item.portrait === "" ||
         (typeof item.portrait === "string" && BACKUP_IMAGE_PATTERN.test(item.portrait));
 
     if (key.startsWith("map_") && !isValidBackupMap(item)) return false;
     if (key.startsWith("pin_") && !isValidBackupPin(item)) return false;
 
-    return textIsValid && tagsAreValid && createdAtIsValid && campaignIsValid &&
+    return textIsValid && tagsAreValid && datesAreValid && linksAreValid && isKeyOrBlank(item.locationId) && campaignIsValid &&
         kindIsValid && typeIsValid && statusIsValid && parentIsValid && portraitIsValid;
 }
 

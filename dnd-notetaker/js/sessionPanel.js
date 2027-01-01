@@ -54,6 +54,7 @@ const SessionPanel = {
         const requestedIds = (params.get("open") || "").split(",")
             .filter(id => id.startsWith(this.noteType.prefix)); // ignore other kinds of note
         const loaded = await Promise.all(requestedIds.map(id => loadItem(id)));
+        await refreshLinkableNotes(); // for the links section (js/links.js)
         requestedIds.forEach((id, index) => {
             if (loaded[index]) this._sessions[id] = loaded[index];
         });
@@ -109,6 +110,7 @@ const SessionPanel = {
         // tab before this wait could let a fast double open add the tab twice.
         const session = await loadItem(sessionId);
         if (!session) return;
+        await refreshLinkableNotes(); // for the links section (js/links.js)
         this._sessions[sessionId] = session;
 
         const existingPane = this.panes.find(pane => pane.tabs.includes(sessionId));
@@ -255,10 +257,13 @@ const SessionPanel = {
             toSave.tags = toSave.tags.split(",").map(s => s.trim()).filter(Boolean); // BR13
         }
 
+        toSave.updatedAt = Date.now(); // for "Recently edited" on the dashboard
         await saveItem(sessionId, toSave);
         this._sessions[sessionId] = toSave;
         await this.noteType.refreshList(); // list card reflects the edit; panel DOM is untouched
         this._updateTabLabel(sessionId, toSave[nameField]); // keep the tab bar's title in sync without a full render()
+        await refreshLinkableNotes();
+        redrawLinkSections(); // other open notes may mention this one
     },
 
     _updateTabLabel(sessionId, title){
@@ -333,7 +338,7 @@ const SessionPanel = {
         <div class="panel-pane" data-pane-id="${pane.paneId}"${widthStyle}>
             <div class="pane-resize-handle" data-pane-id="${pane.paneId}" data-testid="session-panel-resize-handle"></div>
             <div class="pane-tab-bar" data-pane-id="${pane.paneId}">${tabsHTML}</div>
-            <div class="pane-content" data-session-id="${pane.activeTabSessionId}">${this.noteType.buildFieldsHTML(activeSession)}
+            <div class="pane-content" data-session-id="${pane.activeTabSessionId}">${this.noteType.buildFieldsHTML(activeSession)}${buildLinksSectionHTML(activeSession)}
             </div>
         </div>`;
     },
@@ -429,6 +434,7 @@ const SessionPanel = {
         });
 
         this.noteType.attachListeners(container);
+        attachLinkListeners(container);
     }
 };
 

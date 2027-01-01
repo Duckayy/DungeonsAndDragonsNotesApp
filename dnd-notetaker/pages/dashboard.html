@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <!-- page content -->
+    <nav>
+        <!-- your nav links here -->
+         <a href="../index.html">Home</a>
+         <a href="campaigns.html">Campaigns</a>
+         <a href="dashboard.html">Dashboard</a>
+         <a href="sessions.html">Sessions</a>
+         <a href="world.html">World</a>
+         <a href="maps.html">Maps</a>
+         <a href="characters.html">Characters</a>
+         <span id="nav-breadcrumb"></span>
+    </nav>
+
+    <main>
+         <h1>Dashboard</h1>
+         <!-- Hidden until a campaign is picked (js/dashboard.js) -->
+         <div id="dashboard-controls" hidden>
+             <div class="filter-bar">
+                 <label>Search this campaign <input type="search" id="dashboard-search"></label>
+             </div>
+             <div id="dashboard-tags" class="tag-list"></div>
+         </div>
+         <div id="dashboard-content"></div>
+    </main>
+
+    <!-- script tags here -->
+    <script src="../js/config.js"></script>
+    <script src="../js/supabaseClient.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/cloudStorage.js"></script>
+    <script src="../js/storage.js"></script>
+    <script src="../js/noteCards.js"></script>
+    <script src="../js/links.js"></script>
+    <!-- sessions.js is here for its newest-first sorting. It draws nothing without a session list. -->
+    <script src="../js/sessions.js"></script>
+    <script src="../js/dashboard.js"></script>
+    <script src="../js/nav.js"></script>
+</body>
+</html>

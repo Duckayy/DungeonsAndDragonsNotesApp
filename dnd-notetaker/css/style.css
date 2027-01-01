@@ -200,12 +200,88 @@
     margin-top: 0.5rem;
 }
 
-.tag-pill {
+.tag-pill,
+main a.tag-pill {
     background-color: var(--color-accent);
     color: #fff; /* the dark background color was unreadable on red */
     padding: 0.15rem 0.6rem;
     border-radius: 999px;
     font-size: 0.8rem;
+}
+
+/* Links section and @ menu in the side panel (js/links.js) */
+.note-links {
+    margin-top: 1rem;
+    border-top: 1px solid var(--color-accent);
+}
+
+.note-links h3 {
+    font-size: 1rem;
+    margin: 0.75rem 0 0.25rem;
+}
+
+.note-links ul,
+.note-list {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.note-links a,
+.pane-content a {
+    color: var(--color-text);
+}
+
+.add-link-btn {
+    margin-top: 0.4rem;
+}
+
+.mention-menu {
+    border: 1px solid var(--color-text);
+    border-radius: 4px;
+    background-color: var(--color-bg);
+}
+
+.mention-menu [role="option"] {
+    padding: 0.4rem;
+    cursor: pointer;
+}
+
+.mention-menu [aria-selected="true"],
+.mention-menu [role="option"]:hover {
+    background-color: var(--color-accent);
+    color: #fff;
+}
+
+/* Dashboard (js/dashboard.js) */
+#dashboard-tags,
+#dashboard-content {
+    margin: 0.5rem;
+}
+
+#dashboard-content {
+    max-width: 700px;
+    overflow-wrap: anywhere;
+}
+
+.note-list li {
+    margin-bottom: 0.5rem;
+}
+
+.note-list p {
+    margin: 0.15rem 0;
+}
+
+a.tag-pill {
+    text-decoration: none;
+}
+
+button.tag-pill {
+    border: 2px solid transparent;
+    cursor: pointer;
+}
+
+button.tag-pill[aria-pressed="true"] {
+    border-color: #fff;
 }
 
 /* Maps page (js/maps.js) */

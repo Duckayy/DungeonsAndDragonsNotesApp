@@ -26,8 +26,13 @@ function tagsToText(tags){
 }
 
 function buildTagListHTML(tags){
-    return `<div class="tag-list">${(tags || [])
-        .map(tag => `<span class="tag-pill">${escapeHtml(tag)}</span>`).join("")}</div>`;
+    return `<div class="tag-list">${(tags || []).map(buildTagLinkHTML).join("")}</div>`;
+}
+
+// Clicking a tag shows every note that uses it, on the dashboard.
+function buildTagLinkHTML(tag){
+    const query = new URLSearchParams({ campaign: getCampaignIdFromUrl(), tag });
+    return `<a class="tag-pill" href="${pagesPrefix()}dashboard.html?${escapeHtml(query.toString())}">${escapeHtml(tag)}</a>`;
 }
 
 // A paragraph, or nothing at all when the text is blank.

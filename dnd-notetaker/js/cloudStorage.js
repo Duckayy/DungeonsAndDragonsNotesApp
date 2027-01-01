@@ -14,16 +14,17 @@ const CLOUD_TABLES = {
         table: "sessions",
         columns: {
             campaignId: "campaign_key", title: "title", date: "session_date",
-            inGameDate: "in_game_date", summary: "summary", tags: "tags", createdAt: "created_at"
+            inGameDate: "in_game_date", summary: "summary", tags: "tags",
+            links: "links", createdAt: "created_at", updatedAt: "updated_at"
         }
     },
     char_: {
         table: "characters",
         columns: {
             campaignId: "campaign_key", name: "name", type: "type", race: "race",
-            class: "class", location: "location", status: "status",
+            class: "class", location: "location", locationId: "location_key", status: "status",
             description: "description", notes: "notes", portrait: "portrait",
-            tags: "tags", createdAt: "created_at"
+            tags: "tags", links: "links", createdAt: "created_at", updatedAt: "updated_at"
         }
     },
     world_: {
@@ -32,7 +33,8 @@ const CLOUD_TABLES = {
             campaignId: "campaign_key", kind: "kind", name: "name", type: "location_type",
             parentId: "parent_key", holder: "holder", quantity: "quantity", foundAt: "found_at",
             status: "quest_status", giver: "giver", reward: "reward",
-            description: "description", notes: "notes", tags: "tags", createdAt: "created_at"
+            description: "description", notes: "notes", tags: "tags", links: "links",
+            createdAt: "created_at", updatedAt: "updated_at"
         }
     },
     map_: {
@@ -51,6 +53,9 @@ const CLOUD_TABLES = {
     }
 };
 
+// We keep these as numbers, but the database keeps them as dates.
+const CLOUD_TIME_FIELDS = ["createdAt", "updatedAt"];
+
 // Supabase returns at most 1000 rows per request by default.
 const CLOUD_PAGE_SIZE = 1000;
 
@@ -67,7 +72,7 @@ function toCloudRow(key, item){
     Object.entries(cloudTableFor(key).columns).forEach(([field, column]) => {
         let value = item[field];
         if (value === undefined) return; // leave that column as it is
-        if (field === "createdAt") value = new Date(value).toISOString();
+        if (CLOUD_TIME_FIELDS.includes(field)) value = new Date(value).toISOString();
         if (field === "date" && value === "") value = null; // a date column can't hold ""
         row[column] = value;
     });
@@ -80,7 +85,7 @@ function fromCloudRow(prefix, row){
     Object.entries(cloudTableFor(prefix).columns).forEach(([field, column]) => {
         const value = row[column];
         if (value === null || value === undefined) return;
-        item[field] = field === "createdAt" ? new Date(value).getTime() : value;
+        item[field] = CLOUD_TIME_FIELDS.includes(field) ? new Date(value).getTime() : value;
     });
     return item;
 }

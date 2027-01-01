@@ -8,6 +8,8 @@ A personal campaign note-taking web app for Dungeons & Dragons players — built
 - **Sessions** — log what happened in each session (title, date, in-game date, summary, tags), sorted newest first, and edit in a side panel with tabs, split view, and autosave
 - **Characters** — track PCs and NPCs with status, location, notes and portraits, and find anyone with search and filters
 - **World** — nested locations, factions, lore, items, quests and shared party gold
+- **Dashboard** — latest session, open quests, recent notes, and search and tags across the campaign
+- **Links** — type @ in a note to link a character or place, and see where each note is mentioned
 - **Maps** — upload map pictures, pan and zoom, and drop pins that open their location
 - **Backup** — export every note to a JSON file and import it back, with a prompt if a note has changed since
 - **Persistent storage** — everything is saved to the browser's `localStorage`, so your notes are there when you come back
@@ -40,12 +42,15 @@ dnd-notetaker/
     sessionPanel.js       Session side panel (tabs, split view, autosave)
     backup.js             Export and import all notes
     noteCards.js          Card code shared by characters and world
+    links.js              Links between notes and @ mentions
+    dashboard.js          Dashboard, search and tags
     characters.js         Character tracker logic
     maps.js               Uploaded maps and pins
     world.js              Locations, factions, lore, items and quests
     nav.js                Shared nav bar / campaign-scoped breadcrumb
   pages/
     campaigns.html
+    dashboard.html
     sessions.html
     characters.html
     world.html
@@ -70,7 +75,7 @@ node --test tests/readiness.test.js
 
 ## Status
 
-Campaigns, Sessions, Characters, World, and Maps are functional. Links between notes and campaign-wide search are planned next. See `dnd-notetaker/CLAUDE.md` for the detailed development log, data models, and architectural decisions.
+Campaigns, Sessions, Characters, World, Maps, links, and search are functional. Markdown, phone layouts and accessibility are planned next. See `dnd-notetaker/CLAUDE.md` for the detailed development log, data models, and architectural decisions.
 
 ## About
 

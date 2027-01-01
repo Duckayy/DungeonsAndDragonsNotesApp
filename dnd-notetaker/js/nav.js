@@ -31,14 +31,14 @@ window.addEventListener("load", () => {
     showAccountLinks().catch(error => console.error("Couldn't check login:", error.message));
 });
 
-// Scopes the Sessions/World/Maps/Characters nav links to the current campaign
+// Scopes the Dashboard/Sessions/World/Maps/Characters nav links to the current campaign
 // (?campaign=<id>) and shows a breadcrumb with the campaign name, linking
 // back to the campaign list. Does nothing if no campaign is in the URL.
 window.addEventListener("load", async function(){
     const campaignId = getCampaignIdFromUrl();
     if (!campaignId) return;
 
-    const scopedPages = ["sessions.html", "world.html", "maps.html", "characters.html"];
+    const scopedPages = ["dashboard.html", "sessions.html", "world.html", "maps.html", "characters.html"];
     document.querySelectorAll("nav a").forEach(link => {
         const href = link.getAttribute("href");
         if (!href || !scopedPages.some(page => href.endsWith(page))) return;

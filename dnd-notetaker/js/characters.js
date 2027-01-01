@@ -13,6 +13,19 @@ function getCharacterStatus(character){
     return CHARACTER_STATUSES.includes(character.status) ? character.status : "unknown";
 }
 
+// The linked location's current name, or whatever text was typed.
+function getCharacterLocationName(character){
+    const location = getCharacterLocation(character, characterLocations);
+    return location ? location.name : (character.location || "");
+}
+
+// "Location: Waterdeep", as a link when that location is on the World page.
+function buildCharacterLocationHTML(character){
+    const location = getCharacterLocation(character, characterLocations);
+    if (!location) return buildLineHTML("field-location", character.location && "Location: " + character.location);
+    return `<p class="field-location">Location: <a href="${escapeHtml(getNoteUrl(location))}">${escapeHtml(location.name)}</a></p>`;
+}
+
 // True if the character passes all three filters. A blank filter lets everyone
 // through. Every search word has to appear somewhere, in any field, so
 // "ranger silverymoon" finds a ranger who lives in Silverymoon.
@@ -22,13 +35,14 @@ function matchesCharacterFilters(character, filters){
     if (filters.status && status !== filters.status) return false;
 
     return matchesSearch(filters.search, [
-        character.name, character.type, character.race, character.class, character.location,
+        character.name, character.type, character.race, character.class, getCharacterLocationName(character),
         status, character.description, character.notes, ...(character.tags || [])
     ]);
 }
 
 // ---- The list ----
 
+let characterLocations = []; // this campaign's locations, from the World page
 let campaignCharacters = []; // every character in this campaign, before filtering
 let latestCharacterRender = 0;
 
@@ -48,12 +62,15 @@ async function renderCharacters(){
     // Loading takes time, so two redraws can overlap. Only the newest one is
     // allowed to touch the page, otherwise old data could overwrite new.
     const renderId = ++latestCharacterRender;
-    const characters = (await loadItems("char_"))
-        .filter(character => character.campaignId === campaignId)
-        .sort(compareByName);
+    const [characters, entries] = await Promise.all([loadItems("char_"), loadItems("world_")]);
     if (renderId !== latestCharacterRender) return;
 
-    campaignCharacters = characters;
+    characterLocations = entries.filter(entry => entry.campaignId === campaignId && entry.kind === "location");
+    // Suggestions for the Location box.
+    document.getElementById("location-names").innerHTML =
+        characterLocations.map(location => `<option value="${escapeHtml(location.name)}">`).join("");
+
+    campaignCharacters = characters.filter(character => character.campaignId === campaignId).sort(compareByName);
     drawCharacterList();
 }
 
@@ -106,7 +123,7 @@ function buildCharacterCardHTML(character){
         ${character.type ? `<span class="badge badge-type">${escapeHtml(character.type)}</span>` : ""}
         <span class="badge badge-${status}">${capitalize(status)}</span>
         ${buildLineHTML("field-race-class", raceAndClass)}
-        ${buildLineHTML("field-location", character.location && "Location: " + character.location)}
+        ${buildCharacterLocationHTML(character)}
         ${buildLineHTML("field-description", character.description)}
         ${buildTagListHTML(character.tags)}
         ${DELETE_CONFIRM_HTML}
@@ -131,7 +148,7 @@ function buildCharacterFieldsHTML(character){
         <label>Status <select class="panel-field" data-field="status">${buildOptionsHTML(CHARACTER_STATUSES, getCharacterStatus(character))}</select></label>
         ${buildTextInputHTML("Race", "race", character.race)}
         ${buildTextInputHTML("Class", "class", character.class)}
-        ${buildTextInputHTML("Location", "location", character.location, "location-names")}
+        ${buildTextInputHTML("Location", "location", getCharacterLocationName(character), "location-names")}
         ${buildTextInputHTML("Tags (comma-separated)", "tags", tagsToText(character.tags))}
         ${buildTextareaHTML("Description", "description", character.description)}
         ${buildTextareaHTML("Notes", "notes", character.notes, "panel-summary-input")}`;
@@ -150,6 +167,7 @@ function addNewCharacterCard(){
                 campaignId: getCampaignIdFromUrl(),
                 ...values,
                 name: values.name || DEFAULT_CHARACTER_NAME,
+                locationId: findLocationId(values.location),
                 createdAt: Date.now()
             };
             await saveItem(character.id, character);
@@ -161,14 +179,10 @@ function addNewCharacterCard(){
     );
 }
 
-// Suggests the campaign's locations (from the World page) in the Location box.
-async function loadLocationSuggestions(){
-    const campaignId = getCampaignIdFromUrl();
-    if (!campaignId) return;
-    const locations = (await loadItems("world_"))
-        .filter(entry => entry.campaignId === campaignId && entry.kind === "location");
-    document.getElementById("location-names").innerHTML =
-        locations.map(location => `<option value="${escapeHtml(location.name)}">`).join("");
+// The id of the location with this exact name, or "" if it's just text.
+function findLocationId(text){
+    const location = findLocationByName(text, characterLocations);
+    return location ? location.id : "";
 }
 
 // ---- Portraits ----
@@ -230,6 +244,7 @@ SessionPanel.noteType = {
         <button type="button" class="portrait-remove-btn">Remove portrait</button>` : ""}
         <label>Portrait <input type="file" class="portrait-input" accept="image/*"></label>
         <p class="portrait-status" role="status"></p>
+        ${getCharacterLocation(character, characterLocations) ? buildCharacterLocationHTML(character) : ""}
         ${buildCharacterFieldsHTML(character)}`;
     },
 
@@ -246,6 +261,14 @@ SessionPanel.noteType = {
                 }
             });
         });
+        // The panel already saves the text of this box. This also saves which
+        // location it means, so renaming the location later doesn't break it.
+        container.querySelectorAll("[data-field='location']").forEach(input => {
+            const characterId = input.closest(".pane-content").dataset.sessionId;
+            input.addEventListener("input", () => {
+                SessionPanel.handleFieldChange(characterId, "locationId", findLocationId(input.value));
+            });
+        });
         container.querySelectorAll(".portrait-remove-btn").forEach(button => {
             const characterId = button.closest(".pane-content").dataset.sessionId;
             button.addEventListener("click", () => savePortrait(characterId, ""));
@@ -253,11 +276,12 @@ SessionPanel.noteType = {
     }
 };
 
-window.addEventListener("load", function(){
-    renderCharacters();
-    loadLocationSuggestions();
+window.addEventListener("load", async function(){
     document.getElementById("new-character-btn").addEventListener("click", addNewCharacterCard);
     ["character-search", "character-type-filter", "character-status-filter"].forEach(id => {
         document.getElementById(id).addEventListener("input", drawCharacterList);
     });
+
+    await renderCharacters();
+    SessionPanel.render(); // a tab opened from the URL may have drawn before locations loaded
 });
